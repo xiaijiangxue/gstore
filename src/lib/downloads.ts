@@ -1,7 +1,33 @@
 import { invoke } from "@tauri-apps/api/core";
+import { homeDir } from "@tauri-apps/api/path";
+import { listen } from "@tauri-apps/api/event";
 import { getSetting } from "./stores/settings";
 import { addDownloadRecord } from "./db/downloads";
 import { updateProgress, completeDownload, failDownload, startDownload } from "./stores/downloads";
+
+let listenersReady = false;
+
+function ensureEventListeners() {
+  if (listenersReady) return;
+  listenersReady = true;
+  try {
+    const unlisten = listen("download:progress", (event) => {
+      const payload = event.payload;
+      updateProgress(payload.asset_url, payload.progress, payload.total);
+    });
+    return unlisten;
+  } catch {
+    // Outside Tauri (browser dev mode) — no progress events, but invoke still works.
+  }
+}
+
+async function resolvePath(path: string): Promise<string> {
+  if (path.startsWith("~")) {
+    const home = await homeDir();
+    return path.replace("~", home);
+  }
+  return path;
+}
 
 export async function downloadAsset(
   assetUrl: string,
@@ -10,11 +36,8 @@ export async function downloadAsset(
   repoId: number,
   repoFullName: string
 ): Promise<void> {
-  const saveDir =
-    (await getSetting("downloadDir")) ||
-    (await getSetting("downloadDir")) ||
-    "~/Downloads";
-
+  // Must call startDownload BEFORE any async work so the UI reacts immediately
+  // even if the download setup fails.
   startDownload({
     assetUrl,
     assetName,
@@ -24,8 +47,14 @@ export async function downloadAsset(
     status: "downloading",
   });
 
+  ensureEventListeners();
+
   try {
-    const filePath = await invoke<string>("download_asset", {
+    const saveDir = await resolvePath(
+      (await getSetting("downloadDir")) || "~/Downloads"
+    );
+
+    const filePath = await invoke("download_asset", {
       assetUrl,
       fileName: assetName,
       saveDir,
@@ -43,8 +72,8 @@ export async function downloadAsset(
     });
 
     completeDownload(assetUrl);
-  } catch (e: any) {
-    failDownload(assetUrl, e.toString());
+  } catch (e) {
+    failDownload(assetUrl, String(e));
     throw e;
   }
 }
