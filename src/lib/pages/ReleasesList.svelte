@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { GitHubRelease } from "../github/types";
+  import { downloadAsset } from "../downloads";
+  import { getDownloads, subscribe } from "../stores/downloads";
+  import DownloadProgress from "./DownloadProgress.svelte";
 
   let {
     releases,
@@ -10,6 +13,21 @@
     repoId: number;
     repoFullName: string;
   } = $props();
+
+  let downloading = $state<Map<string, boolean>>(new Map());
+
+  $effect(() => {
+    const unsub = subscribe(() => {
+      downloading = new Map();
+      const states = getDownloads();
+      for (const [url] of states) {
+        if (states.get(url)?.status === "downloading") {
+          downloading.set(url, true);
+        }
+      }
+    });
+    return unsub;
+  });
 
   function formatSize(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
@@ -53,15 +71,16 @@
                 </svg>
                 <span class="text-gray-400 truncate flex-1">{asset.name}</span>
                 <span class="text-gray-600">{formatSize(asset.size)}</span>
-                <button
-                  data-asset-url={asset.browser_download_url}
-                  data-asset-name={asset.name}
-                  data-version={release.tag_name}
-                  class="px-2 py-1 bg-blue-600 hover:bg-blue-500 rounded text-white transition-colors"
-                  onclick={() => {}}
-                >
-                  Download
-                </button>
+                {#if downloading.has(asset.browser_download_url)}
+                  <DownloadProgress state={getDownloads().get(asset.browser_download_url)!} />
+                {:else}
+                  <button
+                    class="px-2 py-1 bg-blue-600 hover:bg-blue-500 rounded text-white transition-colors text-xs"
+                    onclick={() => downloadAsset(asset.browser_download_url, asset.name, release.tag_name, repoId, repoFullName)}
+                  >
+                    Download
+                  </button>
+                {/if}
               </div>
             {/each}
           </div>
