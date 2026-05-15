@@ -1,0 +1,202 @@
+<script lang="ts">
+  import type { GitHubRepo, GitHubRelease } from "../github/types";
+  import { getRepo } from "../github/repo";
+  import { getReadme } from "../github/readme";
+  import { getReleases } from "../github/releases";
+  import { isFavorite, addFavorite, removeFavorite } from "../db/favorites";
+  import ReadmeViewer from "./ReadmeViewer.svelte";
+  import ReleasesList from "./ReleasesList.svelte";
+  import LoadingSkeleton from "./LoadingSkeleton.svelte";
+
+  let { repo, onBack }: { repo: GitHubRepo; onBack: () => void } = $props();
+
+  let detail = $state<GitHubRepo | null>(null);
+  let readme = $state<string | null>(null);
+  let releases = $state<GitHubRelease[]>([]);
+  let loading = $state(true);
+  let readmeLoading = $state(true);
+  let releasesLoading = $state(true);
+  let tab = $state<"readme" | "releases">("readme");
+  let isFav = $state(false);
+  let readmeError = $state(false);
+
+  $effect(() => {
+    loading = true;
+    readmeLoading = true;
+    releasesLoading = true;
+    readmeError = false;
+
+    getRepo(repo.owner.login, repo.name)
+      .then((r) => {
+        detail = r;
+        loading = false;
+      })
+      .catch(() => {
+        detail = repo;
+        loading = false;
+      });
+
+    getReadme(repo.owner.login, repo.name)
+      .then((r) => {
+        readme = r;
+        readmeLoading = false;
+      })
+      .catch(() => {
+        readmeError = true;
+        readmeLoading = false;
+      });
+
+    getReleases(repo.owner.login, repo.name)
+      .then((r) => {
+        releases = r;
+        releasesLoading = false;
+      })
+      .catch(() => {
+        releasesLoading = false;
+      });
+
+    isFavorite(repo.id).then((v) => (isFav = v));
+  });
+
+  async function toggleFav() {
+    if (isFav) {
+      await removeFavorite(repo.id);
+      isFav = false;
+    } else {
+      await addFavorite({
+        repo_id: repo.id,
+        full_name: repo.full_name,
+        owner: repo.owner.login,
+        avatar_url: repo.owner.avatar_url,
+        description: repo.description,
+        language: repo.language,
+        stars: repo.stargazers_count,
+        html_url: repo.html_url,
+      });
+      isFav = true;
+    }
+  }
+
+  function formatNumber(n: number): string {
+    if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+    return n.toString();
+  }
+
+  function timeAgo(date: string): string {
+    const days = Math.floor(
+      (Date.now() - new Date(date).getTime()) / (1000 * 60 * 60 * 24)
+    );
+    if (days === 0) return "today";
+    if (days === 1) return "yesterday";
+    if (days < 30) return `${days} days ago`;
+    if (days < 365) return `${Math.floor(days / 30)} months ago`;
+    return `${Math.floor(days / 365)} years ago`;
+  }
+</script>
+
+<div class="h-full overflow-y-auto">
+  <div class="sticky top-0 bg-gray-950/95 backdrop-blur-sm z-10 px-4 pt-3 pb-2 flex items-center gap-2 border-b border-gray-800">
+    <button onclick={onBack} class="p-1 hover:bg-gray-800 rounded transition-colors" aria-label="Back">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+      </svg>
+    </button>
+    <h1 class="text-sm font-medium truncate flex-1">{repo.full_name}</h1>
+    <button
+      onclick={toggleFav}
+      class="p-1.5 rounded transition-colors"
+      class:text-yellow-400={isFav}
+      class:text-gray-400={!isFav}
+      class:hover:text-yellow-400={!isFav}
+      class:hover:bg-gray-800={!isFav}
+      aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill={isFav ? "currentColor" : "none"} stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+      </svg>
+    </button>
+  </div>
+
+  {#if loading}
+    <div class="p-4">
+      <LoadingSkeleton count={2} />
+    </div>
+  {:else if detail}
+    <div class="px-4 py-3 border-b border-gray-800">
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <span class="text-gray-100 font-medium">{formatNumber(detail.stargazers_count)}</span>
+        <span class="text-gray-500">stars</span>
+        <span class="text-gray-100 font-medium">{formatNumber(detail.forks_count)}</span>
+        <span class="text-gray-500">forks</span>
+        <span class="text-gray-100 font-medium">{detail.open_issues_count}</span>
+        <span class="text-gray-500">issues</span>
+        {#if detail.language}
+          <span class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300">{detail.language}</span>
+        {/if}
+        {#if detail.license}
+          <span class="text-gray-500">{detail.license.spdx_id}</span>
+        {/if}
+      </div>
+      {#if detail.topics && detail.topics.length > 0}
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          {#each detail.topics as topic}
+            <span class="px-2 py-0.5 text-xs rounded-full bg-blue-900/50 text-blue-300">{topic}</span>
+          {/each}
+        </div>
+      {/if}
+      <div class="flex items-center gap-2 mt-2 text-xs text-gray-500">
+        <a
+          href={detail.html_url}
+          target="_blank"
+          class="hover:text-blue-400 transition-colors"
+        >
+          View on GitHub &rarr;
+        </a>
+        <span>Updated {timeAgo(detail.updated_at)}</span>
+      </div>
+    </div>
+
+    <div class="flex border-b border-gray-800">
+      <button
+        onclick={() => (tab = "readme")}
+        class="px-4 py-2 text-xs font-medium transition-colors"
+        class:text-blue-400={tab === "readme"}
+        class:text-gray-500={tab !== "readme"}
+        class:border-b-2={tab === "readme"}
+        class:border-blue-400={tab === "readme"}
+      >
+        README
+      </button>
+      <button
+        onclick={() => (tab = "releases")}
+        class="px-4 py-2 text-xs font-medium transition-colors"
+        class:text-blue-400={tab === "releases"}
+        class:text-gray-500={tab !== "releases"}
+        class:border-b-2={tab === "releases"}
+        class:border-blue-400={tab === "releases"}
+      >
+        Releases
+      </button>
+    </div>
+
+    {#if tab === "readme"}
+      {#if readmeLoading}
+        <div class="p-4">
+          <LoadingSkeleton count={3} />
+        </div>
+      {:else if readmeError || !readme}
+        <div class="p-4 text-sm text-gray-500 text-center">No README available</div>
+      {:else}
+        <ReadmeViewer content={readme} repoName={repo.full_name} />
+      {/if}
+    {:else}
+      {#if releasesLoading}
+        <div class="p-4">
+          <LoadingSkeleton count={2} />
+        </div>
+      {:else}
+        <ReleasesList releases={releases} repoId={repo.id} repoFullName={repo.full_name} />
+      {/if}
+    {/if}
+  {/if}
+</div>
