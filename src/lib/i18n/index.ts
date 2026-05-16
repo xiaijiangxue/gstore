@@ -38,16 +38,15 @@ export function getLocale(): string {
 }
 
 export async function setLocale(localeCode: string) {
-  if (dictionaries[localeCode]) {
-    _locale = localeCode;
-    notify();
-    await setSetting("i18n:language", localeCode);
-  }
+  if (!dictionaries[localeCode] || localeCode === _locale) return;
+  _locale = localeCode;
+  notify();
+  await setSetting("i18n:language", localeCode);
 }
 
 export async function initLocale() {
   const saved = await getSetting("i18n:language");
-  if (saved && dictionaries[saved]) {
+  if (saved && dictionaries[saved] && saved !== _locale) {
     _locale = saved;
     notify();
   }

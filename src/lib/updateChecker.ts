@@ -32,28 +32,35 @@ export async function checkForUpdates(): Promise<string[]> {
 
   const checked = await getChecked();
   const newReleases: string[] = [];
+  let index = 0;
+  const concurrency = Math.min(3, favorites.length);
 
-  for (const fav of favorites) {
-    try {
-      const releases = await getReleases(
-        fav.owner,
-        fav.full_name.split("/")[1] || fav.full_name,
-        1
-      );
-      if (releases.length === 0) continue;
+  async function worker() {
+    while (index < favorites.length) {
+      const fav = favorites[index++];
+      try {
+        const releases = await getReleases(
+          fav.owner,
+          fav.full_name.split("/")[1] || fav.full_name,
+          1
+        );
+        if (releases.length === 0) continue;
 
-      const latest = releases[0];
-      const lastChecked = checked[fav.repo_id];
+        const latest = releases[0];
+        const lastChecked = checked[fav.repo_id];
 
-      if (lastChecked && latest.tag_name !== lastChecked) {
-        newReleases.push(`${fav.full_name}: ${latest.tag_name}`);
+        if (lastChecked && latest.tag_name !== lastChecked) {
+          newReleases.push(`${fav.full_name}: ${latest.tag_name}`);
+        }
+
+        checked[fav.repo_id] = latest.tag_name;
+      } catch {
+        continue;
       }
-
-      checked[fav.repo_id] = latest.tag_name;
-    } catch {
-      continue;
     }
   }
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
   const s = await getStore();
   await s.set("checked_releases", checked);

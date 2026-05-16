@@ -2,7 +2,7 @@
   import type { GitHubRepo } from "../github/types";
   import { searchRepositories } from "../github/search";
   import type { SearchFilters } from "../github/search";
-  import { addFavorite, removeFavorite, isFavorite, getFavorites } from "../db/favorites";
+  import { addViewRecord } from "../db/view_history";
   import SearchResultCard from "./SearchResultCard.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import ErrorState from "./ErrorState.svelte";
@@ -10,6 +10,7 @@
   import DetailPage from "./DetailPage.svelte";
   import { t } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
+  import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
 
   let query = $state("");
   let results = $state<GitHubRepo[]>([]);
@@ -23,6 +24,8 @@
   let filterLang = $state("");
   let filterSort = $state<SearchFilters["sort"]>("");
   let showFilters = $state(false);
+  let searchRequestId = 0;
+  let loadMoreRequestId = 0;
 
   let errorMessage = $derived(
     errorType === "rateLimit" ? t("search.rateLimitError")
@@ -31,14 +34,25 @@
     : ""
   );
 
-  async function loadFavorites() {
-    const favs = await getFavorites();
+  async function refreshFavorites() {
+    const favs = await loadFavorites();
     favoriteIds = new Set(favs.map((f) => f.repo_id));
+  }
+
+  function buildFilters(): SearchFilters {
+    const filters: SearchFilters = {};
+    if (filterLang) filters.language = filterLang;
+    if (filterSort) {
+      filters.sort = filterSort;
+      filters.order = "desc";
+    }
+    return filters;
   }
 
   async function handleSearch() {
     const q = query.trim();
     if (!q) return;
+    const requestId = ++searchRequestId;
     loading = true;
     errorType = null;
     results = [];
@@ -46,18 +60,16 @@
     hasMore = true;
     selectedRepo = null;
 
-    const filters: SearchFilters = {};
-    if (filterLang) filters.language = filterLang;
-    if (filterSort) { filters.sort = filterSort; filters.order = "desc"; }
-
     try {
-      const result = await searchRepositories(q, 1, filters);
+      const result = await searchRepositories(q, 1, buildFilters());
+      if (requestId !== searchRequestId) return;
       results = result.items;
       hasMore = result.items.length === 30;
     } catch (e: any) {
+      if (requestId !== searchRequestId) return;
       errorType = e.isRateLimit ? "rateLimit" : "network";
     } finally {
-      loading = false;
+      if (requestId === searchRequestId) loading = false;
     }
   }
 
@@ -69,40 +81,52 @@
 
   async function loadMore() {
     if (loadingMore || !hasMore) return;
+    const requestId = ++loadMoreRequestId;
     loadingMore = true;
     try {
-      const result = await searchRepositories(query.trim(), page + 1);
+      const result = await searchRepositories(query.trim(), page + 1, buildFilters());
+      if (requestId !== loadMoreRequestId) return;
       results = [...results, ...result.items];
       page++;
       hasMore = result.items.length === 30;
     } catch (e: any) {
+      if (requestId !== loadMoreRequestId) return;
       errorType = "loadMore";
     } finally {
-      loadingMore = false;
+      if (requestId === loadMoreRequestId) loadingMore = false;
     }
   }
 
   async function toggleFavorite(repo: GitHubRepo) {
-    if (favoriteIds.has(repo.id)) {
-      await removeFavorite(repo.id);
-      favoriteIds.delete(repo.id);
+    const isNowFav = await toggleFavoriteStore(repo.id, {
+      full_name: repo.full_name,
+      owner: repo.owner.login,
+      avatar_url: repo.owner.avatar_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+      html_url: repo.html_url,
+    });
+    const next = new Set(favoriteIds);
+    if (isNowFav) {
+      next.add(repo.id);
     } else {
-      await addFavorite({
-        repo_id: repo.id,
-        full_name: repo.full_name,
-        owner: repo.owner.login,
-        avatar_url: repo.owner.avatar_url,
-        description: repo.description,
-        language: repo.language,
-        stars: repo.stargazers_count,
-        html_url: repo.html_url,
-      });
-      favoriteIds.add(repo.id);
+      next.delete(repo.id);
     }
-    favoriteIds = new Set(favoriteIds);
+    favoriteIds = next;
   }
 
   function selectRepo(repo: GitHubRepo) {
+    void addViewRecord({
+      repo_id: repo.id,
+      full_name: repo.full_name,
+      owner: repo.owner.login,
+      avatar_url: repo.owner.avatar_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+      html_url: repo.html_url,
+    }).catch((e) => console.error("addViewRecord failed:", e));
     selectedRepo = repo;
     setBackHandler(backToList);
   }
@@ -113,7 +137,15 @@
   }
 
   $effect(() => {
-    loadFavorites();
+    refreshFavorites().catch(() => {
+      favoriteIds = new Set();
+    });
+    const unsub = subscribeFavorites(() => {
+      refreshFavorites().catch(() => {
+        favoriteIds = new Set();
+      });
+    });
+    return unsub;
   });
 </script>
 

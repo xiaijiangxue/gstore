@@ -14,7 +14,7 @@
   ]);
 </script>
 
-<div class="flex flex-col w-16 bg-gray-100 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 py-4 items-center gap-2" role="tablist" aria-label={t("sidebar.navAriaLabel")}>
+<div class="relative z-[110] flex flex-col w-16 bg-gray-100 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 py-4 items-center gap-2" role="tablist" aria-label={t("sidebar.navAriaLabel")}>
   {#each tabs as tab}
     <button
       role="tab"

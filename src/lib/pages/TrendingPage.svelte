@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { GitHubRepo } from "../github/types";
   import { searchRepositories } from "../github/search";
-  import { addFavorite, removeFavorite, isFavorite, getFavorites } from "../db/favorites";
+  import { addViewRecord } from "../db/view_history";
   import SearchResultCard from "./SearchResultCard.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import ErrorState from "./ErrorState.svelte";
   import DetailPage from "./DetailPage.svelte";
   import { t } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
+  import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
 
   let results = $state<GitHubRepo[]>([]);
   let loading = $state(true);
@@ -15,9 +16,10 @@
   let selectedRepo = $state<GitHubRepo | null>(null);
   let favoriteIds = $state<Set<number>>(new Set());
   let period = $state<"daily" | "weekly" | "monthly">("weekly");
+  let trendingRequestId = 0;
 
-  async function loadFavorites() {
-    const favs = await getFavorites();
+  async function refreshFavorites() {
+    const favs = await loadFavorites();
     favoriteIds = new Set(favs.map((f) => f.repo_id));
   }
 
@@ -28,21 +30,34 @@
   }
 
   async function fetchTrending() {
+    const requestId = ++trendingRequestId;
     loading = true;
     errorType = null;
     const days = period === "daily" ? 1 : period === "weekly" ? 7 : 30;
     const dateStr = dateDaysAgo(days);
     try {
       const result = await searchRepositories(`stars:>100 pushed:>${dateStr}`, 1, { sort: "stars" });
+      if (requestId !== trendingRequestId) return;
       results = result.items;
     } catch {
+      if (requestId !== trendingRequestId) return;
       errorType = "error";
     } finally {
-      loading = false;
+      if (requestId === trendingRequestId) loading = false;
     }
   }
 
   function selectRepo(repo: GitHubRepo) {
+    void addViewRecord({
+      repo_id: repo.id,
+      full_name: repo.full_name,
+      owner: repo.owner.login,
+      avatar_url: repo.owner.avatar_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+      html_url: repo.html_url,
+    }).catch((e) => console.error("addViewRecord failed:", e));
     selectedRepo = repo;
     setBackHandler(backToList);
   }
@@ -53,28 +68,35 @@
   }
 
   async function toggleFavorite(repo: GitHubRepo) {
-    if (favoriteIds.has(repo.id)) {
-      await removeFavorite(repo.id);
-      favoriteIds.delete(repo.id);
+    const isNowFav = await toggleFavoriteStore(repo.id, {
+      full_name: repo.full_name,
+      owner: repo.owner.login,
+      avatar_url: repo.owner.avatar_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+      html_url: repo.html_url,
+    });
+    const next = new Set(favoriteIds);
+    if (isNowFav) {
+      next.add(repo.id);
     } else {
-      await addFavorite({
-        repo_id: repo.id,
-        full_name: repo.full_name,
-        owner: repo.owner.login,
-        avatar_url: repo.owner.avatar_url,
-        description: repo.description,
-        language: repo.language,
-        stars: repo.stargazers_count,
-        html_url: repo.html_url,
-      });
-      favoriteIds.add(repo.id);
+      next.delete(repo.id);
     }
-    favoriteIds = new Set(favoriteIds);
+    favoriteIds = next;
   }
 
   $effect(() => {
-    loadFavorites();
+    refreshFavorites().catch(() => {
+      favoriteIds = new Set();
+    });
+    const unsub = subscribeFavorites(() => {
+      refreshFavorites().catch(() => {
+        favoriteIds = new Set();
+      });
+    });
     fetchTrending();
+    return unsub;
   });
 </script>
 

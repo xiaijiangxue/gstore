@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getSetting, setSetting } from "../stores/settings";
-  import { t, setLocale, getLocale, initLocale } from "../i18n/index";
+  import { t, setLocale, getLocale } from "../i18n/index";
 
   let token = $state("");
   let downloadDir = $state("");
@@ -16,10 +16,8 @@
     Promise.all([
       getSetting("token").then((v) => { if (v) token = v; }),
       getSetting("downloadDir").then((v) => { if (v) downloadDir = v; }),
-      initLocale().then(() => {
-        currentLang = getLocale();
-      }),
     ]).then(() => {
+      currentLang = getLocale();
       loading = false;
     });
   });

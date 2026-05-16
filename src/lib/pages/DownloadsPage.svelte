@@ -9,10 +9,16 @@
 
   $effect(() => {
     loading = true;
-    getDownloadHistory().then((r) => {
-      records = r;
-      loading = false;
-    });
+    getDownloadHistory()
+      .then((r) => {
+        records = r;
+      })
+      .catch(() => {
+        records = [];
+      })
+      .finally(() => {
+        loading = false;
+      });
   });
 
   function formatDate(date: string): string {

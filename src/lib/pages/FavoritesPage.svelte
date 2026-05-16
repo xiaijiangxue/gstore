@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Favorite } from "../db/favorites";
-  import { getFavorites } from "../db/favorites";
-  import { toggleFavorite } from "../stores/favorites";
+  import { addViewRecord } from "../db/view_history";
   import type { GitHubRepo } from "../github/types";
   import SearchResultCard from "./SearchResultCard.svelte";
   import EmptyState from "./EmptyState.svelte";
@@ -10,21 +9,46 @@
   import { t } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
   import { checkForUpdates } from "../updateChecker";
+  import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite } from "../stores/favorites";
 
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
   let checkingUpdates = $state(false);
   let selectedRepo = $state<GitHubRepo | null>(null);
 
+  async function refreshFavorites() {
+    favorites = await loadFavorites();
+  }
+
   $effect(() => {
     loading = true;
-    getFavorites().then((f) => {
-      favorites = f;
-      loading = false;
+    refreshFavorites()
+      .catch(() => {
+        favorites = [];
+      })
+      .finally(() => {
+        loading = false;
+      });
+
+    const unsub = subscribeFavorites(() => {
+      refreshFavorites().catch(() => {
+        favorites = [];
+      });
     });
+    return unsub;
   });
 
   function openDetail(fav: Favorite) {
+    void addViewRecord({
+      repo_id: fav.repo_id,
+      full_name: fav.full_name,
+      owner: fav.owner,
+      avatar_url: fav.avatar_url,
+      description: fav.description,
+      language: fav.language,
+      stars: fav.stars,
+      html_url: fav.html_url,
+    }).catch((e) => console.error("addViewRecord failed:", e));
     setBackHandler(backToList);
     selectedRepo = {
       id: fav.repo_id,
@@ -77,12 +101,17 @@
           <button
             onclick={async () => {
               checkingUpdates = true;
-              const updates = await checkForUpdates();
-              checkingUpdates = false;
-              if (updates.length > 0) {
-                (window as any).showToast?.(t("favorites.updatesFound", { count: updates.length }), "info");
-              } else {
-                (window as any).showToast?.(t("favorites.upToDate"), "success");
+              try {
+                const updates = await checkForUpdates();
+                if (updates.length > 0) {
+                  (window as any).showToast?.(t("favorites.updatesFound", { count: updates.length }), "info");
+                } else {
+                  (window as any).showToast?.(t("favorites.upToDate"), "success");
+                }
+              } catch {
+                console.error("checkForUpdates failed");
+              } finally {
+                checkingUpdates = false;
               }
             }}
             disabled={checkingUpdates}

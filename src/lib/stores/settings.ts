@@ -1,10 +1,20 @@
 import { Store } from "@tauri-apps/plugin-store";
 
 let store: Store | null = null;
+let storePromise: Promise<Store> | null = null;
 
 async function getStore(): Promise<Store> {
   if (!store) {
-    store = await Store.load("settings.json");
+    if (!storePromise) {
+      storePromise = Store.load("settings.json").then((s) => {
+        store = s;
+        return s;
+      }).catch((err) => {
+        storePromise = null;
+        throw err;
+      });
+    }
+    store = await storePromise;
   }
   return store;
 }

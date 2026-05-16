@@ -3,11 +3,11 @@
   import { getRepo } from "../github/repo";
   import { getReadme } from "../github/readme";
   import { getReleases } from "../github/releases";
-  import { isFavorite, addFavorite, removeFavorite } from "../db/favorites";
-  import { addViewRecord } from "../db/view_history";
   import ReadmeViewer from "./ReadmeViewer.svelte";
   import ReleasesList from "./ReleasesList.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
+  import { t } from "../i18n/index";
+  import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
 
   let { repo, onBack }: { repo: GitHubRepo; onBack: () => void } = $props();
 
@@ -20,6 +20,12 @@
   let tab = $state<"readme" | "releases">("readme");
   let isFav = $state(false);
   let readmeError = $state(false);
+  let favLabel = $derived(isFav ? t("card.removeFav") : t("card.addFav"));
+
+  async function refreshFavoriteState() {
+    const favs = await loadFavorites();
+    isFav = favs.some((fav) => fav.repo_id === repo.id);
+  }
 
   $effect(() => {
     loading = true;
@@ -56,9 +62,19 @@
         releasesLoading = false;
       });
 
-    isFavorite(repo.id).then((v) => (isFav = v));
-    addViewRecord({
-      repo_id: repo.id,
+    refreshFavoriteState().catch(() => {
+      isFav = false;
+    });
+    const unsub = subscribeFavorites(() => {
+      refreshFavoriteState().catch(() => {
+        isFav = false;
+      });
+    });
+    return unsub;
+  });
+
+  async function toggleFav() {
+    isFav = await toggleFavoriteStore(repo.id, {
       full_name: repo.full_name,
       owner: repo.owner.login,
       avatar_url: repo.owner.avatar_url,
@@ -66,26 +82,13 @@
       language: repo.language,
       stars: repo.stargazers_count,
       html_url: repo.html_url,
-    }).catch((e) => console.error("addViewRecord failed:", e));
-  });
+    });
+  }
 
-  async function toggleFav() {
-    if (isFav) {
-      await removeFavorite(repo.id);
-      isFav = false;
-    } else {
-      await addFavorite({
-        repo_id: repo.id,
-        full_name: repo.full_name,
-        owner: repo.owner.login,
-        avatar_url: repo.owner.avatar_url,
-        description: repo.description,
-        language: repo.language,
-        stars: repo.stargazers_count,
-        html_url: repo.html_url,
-      });
-      isFav = true;
-    }
+  function formatNumber(value: number): string {
+    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+    if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
+    return `${value}`;
   }
 
   function timeAgo(date: string): string {
@@ -182,13 +185,6 @@
         class:border-blue-400={tab === "releases"}
       >
         {t("detail.tabReleases")}
-        class="px-4 py-2 text-xs font-medium transition-colors"
-        class:text-blue-400={tab === "releases"}
-        class:text-gray-500={tab !== "releases"}
-        class:border-b-2={tab === "releases"}
-        class:border-blue-400={tab === "releases"}
-      >
-        Releases
       </button>
     </div>
 

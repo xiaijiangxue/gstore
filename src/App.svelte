@@ -8,18 +8,31 @@
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
-  import { getLocale } from "./lib/i18n/index";
-  import { subscribe } from "./lib/i18n/index";
+  import { initLocale, getLocale, subscribe } from "./lib/i18n/index";
 
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
 
-  let activeTab = $state<"search" | "favorites" | "history" | "trending" | "downloads" | "settings">("search");
+  type Tab = "search" | "favorites" | "history" | "trending" | "downloads" | "settings";
+
+  let activeTab = $state<Tab>("search");
+  let mountedTabs = $state<Record<Tab, boolean>>({
+    search: true,
+    favorites: false,
+    history: false,
+    trending: false,
+    downloads: false,
+    settings: false,
+  });
   let localeTick = $state(0);
 
   $effect(() => {
     const unsub = subscribe(() => localeTick++);
     return unsub;
+  });
+
+  $effect(() => {
+    void initLocale();
   });
 
   interface ToastMsg {
@@ -42,8 +55,9 @@
     toastQueue = toastQueue.filter((t) => t.id !== id);
   }
 
-  function switchTab(tab: "search" | "favorites" | "history" | "trending" | "downloads" | "settings") {
+  function switchTab(tab: Tab) {
     activeTab = tab;
+    mountedTabs = { ...mountedTabs, [tab]: true };
     setBackHandler(null);
   }
 
@@ -89,18 +103,25 @@
 
   // Check favorited projects for new releases on startup
   $effect(() => {
-    checkForUpdates().then((updates) => {
-      if (updates.length > 0) {
-        showToast(
-          t("favorites.updatesFound", { count: updates.length }) + ": " + updates.join(", "),
-          "info"
-        );
-      }
-    }).catch(() => {});
+    const timer = window.setTimeout(() => {
+      checkForUpdates()
+        .then((updates) => {
+          if (updates.length > 0) {
+            showToast(
+              t("favorites.updatesFound", { count: updates.length }) + ": " + updates.join(", "),
+              "info"
+            );
+          }
+        })
+        .catch(() => {});
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
   });
 
   // Keep html lang attribute in sync with locale
   $effect(() => {
+    localeTick;
     document.documentElement.lang = getLocale();
   });
 
@@ -110,29 +131,39 @@
 
 <div class="flex h-screen overflow-hidden bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
 {#key localeTick}
-  <Sidebar {activeTab} onTabChange={(t) => (activeTab = t)} />
+  <Sidebar {activeTab} onTabChange={switchTab} />
 
   <main class="flex-1 overflow-hidden">
-    <div class="h-full" class:hidden={activeTab !== "search"}>
-      <SearchPage />
-    </div>
-    {#if activeTab === "favorites"}
-      <div class="h-full">
+    {#if mountedTabs.search}
+      <div class="h-full" class:hidden={activeTab !== "search"}>
+        <SearchPage />
+      </div>
+    {/if}
+    {#if mountedTabs.favorites}
+      <div class="h-full" class:hidden={activeTab !== "favorites"}>
         <FavoritesPage />
       </div>
     {/if}
-    <div class="h-full" class:hidden={activeTab !== "trending"}>
-      <TrendingPage />
-    </div>
-    <div class="h-full" class:hidden={activeTab !== "downloads"}>
-      <DownloadsPage />
-    </div>
-    <div class="h-full" class:hidden={activeTab !== "history"}>
-      <HistoryPage />
-    </div>
-    <div class="h-full" class:hidden={activeTab !== "settings"}>
-      <SettingsPage />
-    </div>
+    {#if mountedTabs.trending}
+      <div class="h-full" class:hidden={activeTab !== "trending"}>
+        <TrendingPage />
+      </div>
+    {/if}
+    {#if mountedTabs.downloads}
+      <div class="h-full" class:hidden={activeTab !== "downloads"}>
+        <DownloadsPage />
+      </div>
+    {/if}
+    {#if mountedTabs.history}
+      <div class="h-full" class:hidden={activeTab !== "history"}>
+        <HistoryPage />
+      </div>
+    {/if}
+    {#if mountedTabs.settings}
+      <div class="h-full" class:hidden={activeTab !== "settings"}>
+        <SettingsPage />
+      </div>
+    {/if}
   </main>
 {/key}
 </div>
