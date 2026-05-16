@@ -64,27 +64,34 @@ function rewriteReadmeUrls(
     }
   );
 
-  // Rewrite src attributes in HTML <img> tags
+  // Rewrite image src in HTML <img> and <source> tags
   // Handles: relative paths, /-rooted paths, and GitHub blob URLs
+  function rewriteImgAttr(url: string): string {
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      const blobRe = new RegExp(
+        `^https://github\\.com/${escapedOwner}/${escapedRepo}/blob/[^/]+/(.+)$`
+      );
+      const m = url.match(blobRe);
+      if (m) return `${rawBase}/${m[1]}`;
+      return url;
+    }
+    const relativePath = url.startsWith("/") ? url.slice(1) : url.replace(/^\.\//, "");
+    return `${rawBase}/${relativePath}`;
+  }
+
   content = content.replace(
-    /<img\s[^>]*?src="([^"]+)"[^>]*?\/?>/g,
-    (_match, src) => {
-      // Already an absolute URL to a different host — leave it
-      if (src.startsWith("http://") || src.startsWith("https://")) {
-        // GitHub blob URL for this repo — rewrite to raw
-        const blobRe = new RegExp(
-          `^https://github\\.com/${escapedOwner}/${escapedRepo}/blob/[^/]+/(.+)$`
-        );
-        const blobMatch = src.match(blobRe);
-        if (blobMatch) {
-          return _match.replace(src, `${rawBase}/${blobMatch[1]}`);
-        }
-        // Other absolute URL — leave as-is
-        return _match;
-      }
-      // Relative or /-rooted path — rewrite to raw
-      const relativePath = src.startsWith("/") ? src.slice(1) : src.replace(/^\.\//, "");
-      return _match.replace(src, `${rawBase}/${relativePath}`);
+    /(<(?:img|source)\s[^>]*?)src="([^"]+)"/g,
+    (_match, before, src) => {
+      const rewritten = rewriteImgAttr(src);
+      return rewritten === src ? _match : `${before}src="${rewritten}"`;
+    }
+  );
+
+  content = content.replace(
+    /(<source\s[^>]*?)srcset="([^"]+)"/g,
+    (_match, before, srcset) => {
+      const rewritten = rewriteImgAttr(srcset);
+      return rewritten === srcset ? _match : `${before}srcset="${rewritten}"`;
     }
   );
 
