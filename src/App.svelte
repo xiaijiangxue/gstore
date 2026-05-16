@@ -3,6 +3,7 @@
   import SearchPage from "./lib/pages/SearchPage.svelte";
   import FavoritesPage from "./lib/pages/FavoritesPage.svelte";
   import HistoryPage from "./lib/pages/HistoryPage.svelte";
+  import TrendingPage from "./lib/pages/TrendingPage.svelte";
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
@@ -10,7 +11,7 @@
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
 
-  let activeTab = $state<"search" | "favorites" | "history" | "settings">("search");
+  let activeTab = $state<"search" | "favorites" | "history" | "trending" | "settings">("search");
 
   interface ToastMsg {
     id: number;
@@ -32,7 +33,7 @@
     toastQueue = toastQueue.filter((t) => t.id !== id);
   }
 
-  function switchTab(tab: "search" | "favorites" | "history" | "settings") {
+  function switchTab(tab: "search" | "favorites" | "history" | "trending" | "settings") {
     activeTab = tab;
     setBackHandler(null);
   }
@@ -110,6 +111,9 @@
         <FavoritesPage />
       </div>
     {/if}
+    <div class="h-full" class:hidden={activeTab !== "trending"}>
+      <TrendingPage />
+    </div>
     <div class="h-full" class:hidden={activeTab !== "history"}>
       <HistoryPage />
     </div>
