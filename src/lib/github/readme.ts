@@ -31,24 +31,38 @@ function rewriteReadmeUrls(
   const branch = defaultBranch || "HEAD";
   const rawBase = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}`;
   const githubBase = `https://github.com/${owner}/${repo}`;
+  const escapedOwner = owner.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  // Rewrite absolute GitHub blob URLs used in images to raw.githubusercontent.com
+  // e.g. ![](https://github.com/owner/repo/blob/main/docs/img/pic.png)
+  const githubBlobImgRe = new RegExp(
+    `(!\\[.*?\\])\\(https://github\\.com/${escapedOwner}/${escapedRepo}/blob/[^/]+/(.*?)\\)`,
+    "g"
+  );
+  content = content.replace(githubBlobImgRe, (_match, alt, path) => {
+    return `${alt}(${rawBase}/${path})`;
+  });
 
   // Rewrite relative image/asset URLs in markdown
-  return content.replace(
+  content = content.replace(
     /(!\[.*?\])\((?!https?:\/\/)(.*?)\)/g,
-    (match, alt, path) => {
+    (_match, alt, path) => {
       return `${alt}(${rawBase}/${path.replace(/^\.\//, "")})`;
     }
-  ).replace(
+  );
+
+  // Rewrite relative non-image links to GitHub
+  content = content.replace(
     /\[([^\]]*)\]\((?!https?:\/\/)(.*?)\)/g,
-    (match, text, path) => {
+    (_match, text, path) => {
       const cleanPath = path.replace(/^\.\//, "");
-      if (
-        cleanPath.endsWith(".md") ||
-        cleanPath.startsWith("#")
-      ) {
-        return match;
+      if (cleanPath.endsWith(".md") || cleanPath.startsWith("#")) {
+        return _match;
       }
       return `[${text}](${githubBase}/blob/${branch}/${cleanPath})`;
     }
   );
+
+  return content;
 }
