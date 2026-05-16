@@ -44,6 +44,11 @@ export default {
     importStarsError: "Import stopped: imported {count} projects, error: {error}",
     importStarsNoToken: "Configure GitHub Token in Settings",
     noStars: "No starred repos found",
+    downloadLatest: "Download latest",
+    downloadStarted: "Download started",
+    downloadFailed: "Download failed",
+    noReleases: "No releases found",
+    noAsset: "No asset available for your platform",
   },
   history: {
     title: "History",

@@ -44,6 +44,11 @@ export default {
     importStarsError: "导入中断：已导入 {count} 个项目，错误：{error}",
     importStarsNoToken: "请先在设置中配置 GitHub Token",
     noStars: "未找到星标项目",
+    downloadLatest: "下载最新版本",
+    downloadStarted: "下载已开始",
+    downloadFailed: "下载失败",
+    noReleases: "未找到发布版本",
+    noAsset: "没有适用于当前平台的安装包",
   },
   history: {
     title: "浏览历史",

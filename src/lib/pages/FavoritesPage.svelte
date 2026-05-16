@@ -95,13 +95,13 @@
       const [owner, repo] = fav.full_name.split("/");
       const releases = await getReleases(owner, repo);
       if (releases.length === 0) {
-        (window as any).showToast?.("No releases found", "info");
+        (window as any).showToast?.(t("favorites.noReleases"), "info");
         return;
       }
       const latestRelease = releases[0];
       const asset = findAssetForPlatform(latestRelease.assets, platform);
       if (!asset) {
-        (window as any).showToast?.("No asset available for your platform", "info");
+        (window as any).showToast?.(t("favorites.noAsset"), "info");
         return;
       }
       await downloadAsset(
@@ -111,10 +111,10 @@
         fav.repo_id,
         fav.full_name
       );
-      (window as any).showToast?.("Download started", "success");
+      (window as any).showToast?.(t("favorites.downloadStarted"), "success");
     } catch (err) {
       console.error("Download failed:", err);
-      (window as any).showToast?.("Download failed", "error");
+      (window as any).showToast?.(t("favorites.downloadFailed"), "error");
     } finally {
       downloadingRepos.delete(fav.repo_id);
       downloadingRepos = new Set(downloadingRepos);
@@ -123,7 +123,7 @@
 
   async function handleImportStars() {
     importingStars = true;
-    importProgress = "Importing...";
+    importProgress = t("favorites.importStarsProgress", { page: 1 });
     let imported = 0;
     let skipped = 0;
     let page = 1;

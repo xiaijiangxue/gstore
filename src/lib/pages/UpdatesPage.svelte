@@ -146,7 +146,7 @@
   {#if loading}
     <LoadingSkeleton count={5} />
   {:else if filtered.length === 0}
-    <EmptyState message="No updates yet. Add favorites and check back later." />
+    <EmptyState message={t("updates.empty")} />
   {:else}
     <div class="space-y-2">
       {#each filtered as entry}
@@ -178,7 +178,7 @@
           <button
             onclick={(e) => { e.stopPropagation(); handleDownload(entry); }}
             class="flex-shrink-0 px-2.5 py-1 text-xs rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-            aria-label="Download"
+            aria-label={t("updates.download")}
           >
             {t("updates.download")}
           </button>
