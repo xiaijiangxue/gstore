@@ -1,3 +1,4 @@
+import { fetch } from "@tauri-apps/plugin-http";
 import { Store } from "@tauri-apps/plugin-store";
 
 const BASE_URL = "https://api.github.com";
