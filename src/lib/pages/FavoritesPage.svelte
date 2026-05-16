@@ -9,9 +9,11 @@
   import DetailPage from "./DetailPage.svelte";
   import { t } from "../i18n/index.svelte";
   import { setBackHandler } from "../stores/navigation";
+  import { checkForUpdates } from "../updateChecker";
 
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
+  let checkingUpdates = $state(false);
   let selectedRepo = $state<GitHubRepo | null>(null);
 
   $effect(() => {
@@ -69,7 +71,27 @@
     </div>
   {:else}
     <div class="p-4 h-full flex flex-col overflow-y-auto">
-      <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">{t("favorites.title")}</h2>
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("favorites.title")}</h2>
+        {#if favorites.length > 0}
+          <button
+            onclick={async () => {
+              checkingUpdates = true;
+              const updates = await checkForUpdates();
+              checkingUpdates = false;
+              if (updates.length > 0) {
+                (window as any).showToast?.(updates.length + " updates found", "info");
+              } else {
+                (window as any).showToast?.("All projects up to date", "success");
+              }
+            }}
+            disabled={checkingUpdates}
+            class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+          >
+            Check Updates
+          </button>
+        {/if}
+      </div>
 
       {#if loading}
         <LoadingSkeleton count={4} />

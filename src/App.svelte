@@ -8,6 +8,7 @@
   import { initTheme } from "./lib/stores/theme";
   import { getLocale } from "./lib/i18n/index.svelte";
   import { goBack, setBackHandler } from "./lib/stores/navigation";
+  import { checkForUpdates } from "./lib/updateChecker";
 
   let activeTab = $state<"search" | "favorites" | "history" | "settings">("search");
 
@@ -74,6 +75,18 @@
   // Initialize persisted theme
   $effect(() => {
     initTheme();
+  });
+
+  // Check favorited projects for new releases on startup
+  $effect(() => {
+    checkForUpdates().then((updates) => {
+      if (updates.length > 0) {
+        showToast(
+          updates.length + " project" + (updates.length > 1 ? "s have" : " has") + " new releases: " + updates.join(", "),
+          "info"
+        );
+      }
+    }).catch(() => {});
   });
 
   // Keep html lang attribute in sync with locale
