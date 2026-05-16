@@ -1,6 +1,7 @@
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 mod download;
+mod platform;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -44,7 +45,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_store::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![download::download_asset])
+        .invoke_handler(tauri::generate_handler![download::download_asset, platform::get_platform])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
