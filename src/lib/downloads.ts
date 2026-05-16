@@ -3,7 +3,7 @@ import { homeDir } from "@tauri-apps/api/path";
 import { listen } from "@tauri-apps/api/event";
 import { getSetting } from "./stores/settings";
 import { addDownloadRecord } from "./db/downloads";
-import { updateProgress, completeDownload, failDownload, startDownload } from "./stores/downloads";
+import { updateProgress, completeDownload, failDownload, startDownload, cancelDownload } from "./stores/downloads";
 
 let listenersReady = false;
 
@@ -11,13 +11,16 @@ function ensureEventListeners() {
   if (listenersReady) return;
   listenersReady = true;
   try {
-    const unlisten = listen("download:progress", (event) => {
-      const payload = event.payload;
+    listen("download:progress", (event) => {
+      const payload = event.payload as { asset_url: string; progress: number; total: number };
       updateProgress(payload.asset_url, payload.progress, payload.total);
     });
-    return unlisten;
+    listen("download:cancelled", (event) => {
+      const payload = event.payload as { asset_url: string };
+      cancelDownload(payload.asset_url);
+    });
   } catch {
-    // Outside Tauri (browser dev mode) — no progress events, but invoke still works.
+    // Outside Tauri (browser dev mode)
   }
 }
 
@@ -36,8 +39,6 @@ export async function downloadAsset(
   repoId: number,
   repoFullName: string
 ): Promise<void> {
-  // Must call startDownload BEFORE any async work so the UI reacts immediately
-  // even if the download setup fails.
   startDownload({
     assetUrl,
     assetName,
@@ -75,5 +76,13 @@ export async function downloadAsset(
   } catch (e) {
     failDownload(assetUrl, String(e));
     throw e;
+  }
+}
+
+export async function cancelAssetDownload(assetUrl: string) {
+  try {
+    await invoke("cancel_download", { assetUrl });
+  } catch {
+    // Command may fail if download already finished, that's fine
   }
 }

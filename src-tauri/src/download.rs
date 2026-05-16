@@ -1,7 +1,14 @@
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, AtomicBool, Mutex, OnceLock};
 use tokio::io::AsyncWriteExt;
 
 use tauri::{AppHandle, Emitter};
+
+fn cancel_flags() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
+    static FLAGS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+    FLAGS.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 #[derive(Clone, serde::Serialize)]
 struct DownloadProgress {
@@ -14,6 +21,11 @@ struct DownloadProgress {
 struct DownloadComplete {
     asset_url: String,
     file_path: String,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct DownloadCancelled {
+    asset_url: String,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -49,6 +61,13 @@ pub async fn download_asset(
         .to_str()
         .ok_or_else(|| "Invalid file name encoding".to_string())?;
 
+    // Register cancellation flag
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+    {
+        let mut flags = cancel_flags().lock().unwrap();
+        flags.insert(asset_url.clone(), cancel_flag.clone());
+    }
+
     let temp_path = format!("{}/{}.ghunter.tmp", save_dir, safe_file_name);
     let final_path = format!("{}/{}", save_dir, safe_file_name);
 
@@ -70,6 +89,19 @@ pub async fn download_asset(
 
     use futures_util::StreamExt;
     while let Some(chunk_result) = stream.next().await {
+        // Check for cancellation
+        if cancel_flag.load(std::sync::atomic::Ordering::Relaxed) {
+            drop(file);
+            let _ = tokio::fs::remove_file(&temp_path).await;
+            let _ = app.emit(
+                "download:cancelled",
+                DownloadCancelled {
+                    asset_url: asset_url.clone(),
+                },
+            );
+            return Err("Download cancelled".into());
+        }
+
         let chunk = chunk_result.map_err(|e| format!("Download stream error: {}", e))?;
         file.write_all(&chunk)
             .await
@@ -86,6 +118,9 @@ pub async fn download_asset(
         );
     }
 
+    // Clean up flag
+    cancel_flags().lock().unwrap().remove(&asset_url);
+
     // Atomically rename temp file to final name
     tokio::fs::rename(&temp_path, &final_path)
         .await
@@ -100,4 +135,15 @@ pub async fn download_asset(
     );
 
     Ok(final_path)
+}
+
+#[tauri::command]
+pub async fn cancel_download(asset_url: String) -> Result<(), String> {
+    let flags = cancel_flags().lock().unwrap();
+    if let Some(flag) = flags.get(&asset_url) {
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    } else {
+        Err("No active download found for this asset".into())
+    }
 }

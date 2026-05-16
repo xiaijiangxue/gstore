@@ -4,7 +4,7 @@ export interface DownloadState {
   version: string;
   progress: number;
   total: number;
-  status: "idle" | "downloading" | "completed" | "error";
+  status: "idle" | "downloading" | "cancelled" | "completed" | "error";
   errorMessage?: string;
 }
 
@@ -49,6 +49,14 @@ export function failDownload(assetUrl: string, errorMessage: string) {
   const current = downloads.get(assetUrl);
   if (current) {
     downloads.set(assetUrl, { ...current, status: "error", errorMessage });
+    notify();
+  }
+}
+
+export function cancelDownload(assetUrl: string) {
+  const current = downloads.get(assetUrl);
+  if (current) {
+    downloads.set(assetUrl, { ...current, status: "cancelled", errorMessage: "Download cancelled" });
     notify();
   }
 }

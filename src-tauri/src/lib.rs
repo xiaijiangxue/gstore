@@ -34,6 +34,24 @@ pub fn run() {
             );",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 2,
+            description: "create view_history table",
+            sql: "CREATE TABLE IF NOT EXISTS view_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                full_name TEXT NOT NULL,
+                owner TEXT NOT NULL,
+                avatar_url TEXT,
+                description TEXT,
+                language TEXT,
+                stars INTEGER DEFAULT 0,
+                html_url TEXT,
+                viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(repo_id)
+            );",
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
@@ -45,7 +63,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_store::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![download::download_asset, platform::get_platform])
+        .invoke_handler(tauri::generate_handler![download::download_asset, download::cancel_download, platform::get_platform])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
