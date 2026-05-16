@@ -191,7 +191,7 @@
       </button>
     </div>
 
-    <div class="flex-1 overflow-y-auto min-h-0">
+    <div class="flex-1 overflow-y-auto min-h-0 min-w-0">
     {#if tab === "readme"}
       {#if readmeLoading}
         <div class="p-4">
