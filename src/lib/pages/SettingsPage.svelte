@@ -99,6 +99,22 @@
     }
   }
 
+  const pageOptions = ["search", "favorites", "trending", "dashboard", "history", "downloads", "updates"];
+
+  async function setPageLang(locale: string) {
+    await setLocale(locale);
+    currentLang = locale;
+    langOpen = false;
+    showSaved();
+  }
+
+  async function saveStartPage(value: string) {
+    startPage = value;
+    startPageOpen = false;
+    await setSetting("defaultTab", value);
+    showSaved();
+  }
+
   function showSaved() {
     saved = true;
     if (saveTimeout) clearTimeout(saveTimeout);

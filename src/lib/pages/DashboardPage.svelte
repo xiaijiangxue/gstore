@@ -95,15 +95,15 @@
 <div class="h-full flex flex-col overflow-y-auto">
   {#if loading}
     <div class="p-6 space-y-4">
-      <div class="h-8 w-40 bg-gray-200 dark:bg-gray-800 rounded animate-pulse" />
+      <div class="h-8 w-40 bg-gray-200 dark:bg-gray-800 rounded animate-pulse"></div>
       <div class="grid grid-cols-2 gap-3">
         {#each [1, 2, 3, 4] as _}
-          <div class="h-20 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse" />
+          <div class="h-20 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse"></div>
         {/each}
       </div>
-      <div class="h-48 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse" />
-      <div class="h-48 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse" />
-      <div class="h-32 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse" />
+      <div class="h-48 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse"></div>
+      <div class="h-48 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse"></div>
+      <div class="h-32 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse"></div>
     </div>
   {:else if error}
     <ErrorState message={error} onRetry={loadAll} />
