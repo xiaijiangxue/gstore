@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Favorite } from "../db/favorites";
-  import { loadFavorites, toggleFavorite } from "../stores/favorites";
+  import { getFavorites } from "../db/favorites";
+  import { toggleFavorite } from "../stores/favorites";
   import type { GitHubRepo } from "../github/types";
   import SearchResultCard from "./SearchResultCard.svelte";
   import EmptyState from "./EmptyState.svelte";
@@ -13,7 +14,7 @@
 
   $effect(() => {
     loading = true;
-    loadFavorites().then((f) => {
+    getFavorites().then((f) => {
       favorites = f;
       loading = false;
     });
@@ -64,7 +65,7 @@
     </div>
   {:else}
     <div class="p-4 h-full flex flex-col overflow-y-auto">
-      <h2 class="text-lg font-semibold mb-4 text-gray-100">Favorites</h2>
+      <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">Favorites</h2>
 
       {#if loading}
         <LoadingSkeleton count={4} />

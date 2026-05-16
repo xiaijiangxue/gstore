@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { fade } from "svelte/transition";
   import Sidebar from "./lib/components/Sidebar.svelte";
   import SearchPage from "./lib/pages/SearchPage.svelte";
   import FavoritesPage from "./lib/pages/FavoritesPage.svelte";
   import HistoryPage from "./lib/pages/HistoryPage.svelte";
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
+  import { initTheme } from "./lib/stores/theme";
 
   let activeTab = $state<"search" | "favorites" | "history" | "settings">("search");
-  let theme = $state<"dark" | "light">("dark");
 
   interface ToastMsg {
     id: number;
@@ -67,11 +66,9 @@
     return () => window.removeEventListener("keydown", handleKey);
   });
 
-  // Initialize theme from system preference
+  // Initialize persisted theme
   $effect(() => {
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    theme = prefersDark ? "dark" : "dark"; // Default dark as per R13
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    initTheme();
   });
 
   // Expose showToast globally for child components
@@ -82,19 +79,18 @@
   <Sidebar {activeTab} onTabChange={(t) => (activeTab = t)} />
 
   <main class="flex-1 overflow-hidden">
-    {#key activeTab}
-      <div transition:fade={{ duration: 100 }} class="h-full">
-        {#if activeTab === "search"}
-          <SearchPage />
-        {:else if activeTab === "favorites"}
-          <FavoritesPage />
-        {:else if activeTab === "history"}
-          <HistoryPage />
-        {:else if activeTab === "settings"}
-          <SettingsPage />
-        {/if}
-      </div>
-    {/key}
+    <div class="h-full" class:hidden={activeTab !== "search"}>
+      <SearchPage />
+    </div>
+    <div class="h-full" class:hidden={activeTab !== "favorites"}>
+      <FavoritesPage />
+    </div>
+    <div class="h-full" class:hidden={activeTab !== "history"}>
+      <HistoryPage />
+    </div>
+    <div class="h-full" class:hidden={activeTab !== "settings"}>
+      <SettingsPage />
+    </div>
   </main>
 </div>
 

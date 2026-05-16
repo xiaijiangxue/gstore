@@ -1,4 +1,4 @@
-import { getFavorites, addFavorite, removeFavorite } from "../db/favorites";
+import { getFavorites, addFavorite, removeFavorite, isFavorite } from "../db/favorites";
 import type { Favorite } from "../db/favorites";
 
 let cache: Favorite[] | null = null;
@@ -33,7 +33,7 @@ export async function toggleFavorite(
     html_url?: string;
   }
 ): Promise<boolean> {
-  const existing = cache?.find((f) => f.repo_id === repoId);
+  const existing = await isFavorite(repoId);
   if (existing) {
     await removeFavorite(repoId);
     notify();

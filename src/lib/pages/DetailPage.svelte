@@ -106,8 +106,8 @@
 </script>
 
 <div class="flex flex-col h-full min-h-0">
-  <div class="flex-shrink-0 bg-gray-950/95 z-10 px-4 pt-3 pb-2 flex items-center gap-2 border-b border-gray-800">
-    <button onclick={onBack} class="p-1 hover:bg-gray-800 rounded transition-colors" aria-label="Back">
+  <div class="flex-shrink-0 bg-white/95 dark:bg-gray-950/95 z-10 px-4 pt-3 pb-2 flex items-center gap-2 border-b border-gray-200 dark:border-gray-800">
+    <button onclick={onBack} class="p-1 hover:bg-gray-200 dark:hover:bg-gray-800 rounded transition-colors" aria-label="Back">
       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
       </svg>
@@ -133,16 +133,16 @@
       <LoadingSkeleton count={2} />
     </div>
   {:else if detail}
-    <div class="flex-shrink-0 px-4 py-3 border-b border-gray-800">
+    <div class="flex-shrink-0 px-4 py-3 border-b border-gray-200 dark:border-gray-800">
       <div class="flex flex-wrap items-center gap-3 text-xs">
-        <span class="text-gray-100 font-medium">{formatNumber(detail.stargazers_count)}</span>
+        <span class="text-gray-900 dark:text-gray-100 font-medium">{formatNumber(detail.stargazers_count)}</span>
         <span class="text-gray-500">stars</span>
-        <span class="text-gray-100 font-medium">{formatNumber(detail.forks_count)}</span>
+        <span class="text-gray-900 dark:text-gray-100 font-medium">{formatNumber(detail.forks_count)}</span>
         <span class="text-gray-500">forks</span>
-        <span class="text-gray-100 font-medium">{detail.open_issues_count}</span>
+        <span class="text-gray-900 dark:text-gray-100 font-medium">{detail.open_issues_count}</span>
         <span class="text-gray-500">issues</span>
         {#if detail.language}
-          <span class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300">{detail.language}</span>
+          <span class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">{detail.language}</span>
         {/if}
         {#if detail.license}
           <span class="text-gray-500">{detail.license.spdx_id}</span>
@@ -167,7 +167,7 @@
       </div>
     </div>
 
-    <div class="flex-shrink-0 flex border-b border-gray-800">
+    <div class="flex-shrink-0 flex border-b border-gray-200 dark:border-gray-800">
       <button
         onclick={() => (tab = "readme")}
         class="px-4 py-2 text-xs font-medium transition-colors"

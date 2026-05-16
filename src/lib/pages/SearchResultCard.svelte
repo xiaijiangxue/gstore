@@ -34,7 +34,7 @@
 
 <button
   onclick={onSelect}
-  class="w-full text-left p-3 rounded-lg bg-gray-800/50 hover:bg-gray-800 border border-gray-800 hover:border-gray-700 transition-all group"
+  class="w-full text-left p-3 rounded-lg bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700 transition-all group"
 >
   <div class="flex items-start gap-3">
     <img
@@ -45,7 +45,7 @@
     />
     <div class="flex-1 min-w-0">
       <div class="flex items-center gap-2">
-        <span class="font-medium text-sm text-gray-100 truncate">{repo.full_name}</span>
+        <span class="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">{repo.full_name}</span>
         <span
           role="button"
           tabindex="0"

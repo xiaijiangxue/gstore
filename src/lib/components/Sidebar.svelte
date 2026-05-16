@@ -1,6 +1,8 @@
 <script lang="ts">
   let { activeTab, onTabChange }: { activeTab: string; onTabChange: (tab: "search" | "favorites" | "history" | "settings") => void } = $props();
 
+  import { toggleTheme } from "../stores/theme";
+
   const tabs = [
     { id: "search" as const, label: "Search", icon: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" },
     { id: "favorites" as const, label: "Favorites", icon: "M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" },
@@ -9,17 +11,20 @@
   ];
 </script>
 
-<div class="flex flex-col w-16 bg-gray-900 border-r border-gray-800 py-4 items-center gap-2" role="tablist" aria-label="Main navigation">
+<div class="flex flex-col w-16 bg-gray-100 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 py-4 items-center gap-2" role="tablist" aria-label="Main navigation">
   {#each tabs as tab}
     <button
       role="tab"
       aria-selected={activeTab === tab.id}
       aria-label={tab.label}
       class="w-10 h-10 flex items-center justify-center rounded-lg transition-colors"
-      class:bg-gray-700={activeTab === tab.id}
-      class:text-gray-100={activeTab === tab.id}
+      class:bg-gray-200={activeTab === tab.id}
+      class:dark:bg-gray-700={activeTab === tab.id}
+      class:text-gray-900={activeTab === tab.id}
+      class:dark:text-gray-100={activeTab === tab.id}
       class:text-gray-500={activeTab !== tab.id}
-      class:hover:bg-gray-800={activeTab !== tab.id}
+      class:hover:bg-gray-200={activeTab !== tab.id}
+      class:dark:hover:bg-gray-800={activeTab !== tab.id}
       onclick={() => onTabChange(tab.id)}
     >
       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -27,4 +32,17 @@
       </svg>
     </button>
   {/each}
+
+  <div class="flex-1"></div>
+
+  <button
+    role="tab"
+    aria-label="Toggle theme"
+    onclick={toggleTheme}
+    class="w-10 h-10 flex items-center justify-center rounded-lg transition-colors text-gray-500 hover:text-gray-900 hover:bg-gray-200 dark:hover:text-gray-100 dark:hover:bg-gray-800"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+    </svg>
+  </button>
 </div>

@@ -24,10 +24,36 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(128, 128, 128, 0.2);
   border-radius: 3px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
   background-color: rgba(255, 255, 255, 0.15);
+}
+
+:root {
+  --readme-text: #374151;
+  --readme-heading: #111827;
+  --readme-hr: #e5e7eb;
+  --readme-code-bg: #f3f4f6;
+  --readme-pre-bg: #f9fafb;
+  --readme-pre-border: #e5e7eb;
+  --readme-blockquote: #6b7280;
+  --readme-table-border: #e5e7eb;
+  --readme-table-header: #f3f4f6;
+  --readme-link: #2563eb;
+}
+
+.dark {
+  --readme-text: #d1d5db;
+  --readme-heading: #e5e7eb;
+  --readme-hr: #374151;
+  --readme-code-bg: #1f2937;
+  --readme-pre-bg: #111827;
+  --readme-pre-border: #374151;
+  --readme-blockquote: #9ca3af;
+  --readme-table-border: #374151;
+  --readme-table-header: #1f2937;
+  --readme-link: #60a5fa;
 }

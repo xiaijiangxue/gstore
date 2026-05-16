@@ -105,7 +105,7 @@
           placeholder="Search GitHub projects..."
           bind:value={query}
           onkeydown={(e) => e.key === "Enter" && handleSearch()}
-          class="w-full px-4 py-2.5 pl-10 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
+          class="w-full px-4 py-2.5 pl-10 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
         />
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-3 top-3.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -143,7 +143,7 @@
       {:else if query.trim()}
         <EmptyState message="No repositories found" />
       {:else}
-        <div class="flex-1 flex items-center justify-center text-gray-500">
+        <div class="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-500">
           <p>Enter a keyword to search GitHub repositories</p>
         </div>
       {/if}

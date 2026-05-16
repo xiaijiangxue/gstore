@@ -32,9 +32,7 @@ export function startDownload(state: DownloadState) {
 export function updateProgress(assetUrl: string, progress: number, total: number) {
   const current = downloads.get(assetUrl);
   if (current) {
-    current.progress = progress;
-    current.total = total;
-    current.status = "downloading";
+    downloads.set(assetUrl, { ...current, progress, total, status: "downloading" });
     notify();
   }
 }
@@ -42,17 +40,15 @@ export function updateProgress(assetUrl: string, progress: number, total: number
 export function completeDownload(assetUrl: string) {
   const current = downloads.get(assetUrl);
   if (current) {
-    current.status = "completed";
-    current.progress = current.total;
+    downloads.set(assetUrl, { ...current, status: "completed", progress: current.total });
     notify();
   }
 }
 
-export function failDownload(assetUrl: string, error: string) {
+export function failDownload(assetUrl: string, errorMessage: string) {
   const current = downloads.get(assetUrl);
   if (current) {
-    current.status = "error";
-    current.errorMessage = error;
+    downloads.set(assetUrl, { ...current, status: "error", errorMessage });
     notify();
   }
 }

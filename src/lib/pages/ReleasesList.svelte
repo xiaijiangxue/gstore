@@ -6,6 +6,9 @@
   import { getPlatform, type Platform } from "../platform";
   import { findAssetForPlatform } from "../releases";
   import DownloadProgress from "./DownloadProgress.svelte";
+  import MarkdownIt from "markdown-it";
+
+  const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
   let {
     releases,
@@ -19,6 +22,32 @@
 
   let platform = $state<Platform | null>(null);
   let downloadStates = $state<Map<string, DownloadState>>(new Map());
+
+  // Hover popup state
+  let hoveredReleaseId = $state<number | null>(null);
+  let popupAbove = $state(true);
+
+  // Full body overlay state
+  let detailRelease = $state<GitHubRelease | null>(null);
+
+  function onReleaseHover(releaseId: number, el: HTMLElement) {
+    hoveredReleaseId = releaseId;
+    const rect = el.getBoundingClientRect();
+    popupAbove = rect.top > 320;
+  }
+
+  function onReleaseLeave() {
+    hoveredReleaseId = null;
+  }
+
+  function openDetail(release: GitHubRelease) {
+    hoveredReleaseId = null;
+    detailRelease = release;
+  }
+
+  function closeDetail() {
+    detailRelease = null;
+  }
 
   $effect(() => {
     getPlatform().then((p) => (platform = p));
@@ -53,6 +82,10 @@
       month: "short",
       day: "numeric",
     });
+  }
+
+  function renderBody(body: string): string {
+    return md.render(body);
   }
 </script>
 
@@ -117,7 +150,36 @@
         {/if}
 
         {#if release.body}
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-3">{release.body}</p>
+          <div
+            class="release-body relative mt-1"
+            onmouseenter={(e) => onReleaseHover(release.id, e.currentTarget as HTMLElement)}
+            onmouseleave={onReleaseLeave}
+          >
+            <div class="release-body-truncate text-xs text-gray-500 dark:text-gray-400">
+              {release.body}
+            </div>
+
+            {#if hoveredReleaseId === release.id}
+              <div
+                class="release-body-popup"
+                class:popup-above={popupAbove}
+                class:popup-below={!popupAbove}
+                onclick={(e) => e.stopPropagation()}
+              >
+                <div class="release-body-popup-scroll">
+                  {@html renderBody(release.body)}
+                </div>
+                <div class="release-body-popup-footer">
+                  <button
+                    onclick={(e) => { e.stopPropagation(); openDetail(release); }}
+                    class="release-body-popup-detail-btn"
+                  >
+                    View full release notes
+                  </button>
+                </div>
+              </div>
+            {/if}
+          </div>
         {/if}
 
         {#if release.assets.length > 0}
@@ -156,3 +218,358 @@
     {/each}
   {/if}
 </div>
+
+<!-- Full release body overlay -->
+{#if detailRelease}
+  <div
+    class="release-overlay-backdrop"
+    onclick={closeDetail}
+    onkeydown={(e) => e.key === "Escape" && closeDetail()}
+    tabindex="0"
+  >
+    <div
+      class="release-overlay-panel"
+      onclick={(e) => e.stopPropagation()}
+    >
+      <div class="release-overlay-header">
+        <span class="release-overlay-title">{detailRelease.tag_name} Release Notes</span>
+        <button onclick={closeDetail} class="release-overlay-close">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="release-overlay-body markdown-body">
+        {@html renderBody(detailRelease.body!)}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  /* --- Truncated body --- */
+  .release-body-truncate {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    position: relative;
+    line-height: 1.5;
+  }
+
+  .release-body-truncate::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 1.2em;
+    background: linear-gradient(to bottom, transparent, var(--truncate-fade, white));
+    pointer-events: none;
+  }
+
+  :global(.dark) .release-body-truncate::after {
+    --truncate-fade: #030712;
+  }
+
+  /* --- Hover popup --- */
+  .release-body-popup {
+    position: absolute;
+    z-index: 50;
+    min-width: 320px;
+    max-width: 520px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    background: var(--popup-bg, white);
+    color: var(--popup-text, #111827);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15), 0 4px 10px rgba(0,0,0,0.08);
+    border: 1px solid var(--popup-border, #e5e7eb);
+    overflow: hidden;
+  }
+
+  :global(.dark) .release-body-popup {
+    --popup-bg: #1f2937;
+    --popup-text: #e5e7eb;
+    --popup-border: #4b5563;
+  }
+
+  .release-body-popup.popup-above {
+    bottom: 100%;
+    left: 0;
+    margin-bottom: 8px;
+  }
+
+  .release-body-popup.popup-below {
+    top: 100%;
+    left: 0;
+    margin-top: 8px;
+  }
+
+  .release-body-popup-scroll {
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 12px 14px 8px;
+  }
+
+  .release-body-popup-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+  .release-body-popup-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .release-body-popup-scroll::-webkit-scrollbar-thumb {
+    background: var(--popup-scrollbar, #d1d5db);
+    border-radius: 2px;
+  }
+  :global(.dark) .release-body-popup-scroll::-webkit-scrollbar-thumb {
+    --popup-scrollbar: #4b5563;
+  }
+
+  .release-body-popup-footer {
+    border-top: 1px solid var(--popup-border, #e5e7eb);
+    padding: 6px 10px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .release-body-popup-detail-btn {
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    color: var(--popup-link, #2563eb);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  :global(.dark) .release-body-popup-detail-btn {
+    --popup-link: #60a5fa;
+  }
+
+  .release-body-popup-detail-btn:hover {
+    background: var(--popup-btn-hover, #f3f4f6);
+  }
+
+  :global(.dark) .release-body-popup-detail-btn:hover {
+    --popup-btn-hover: #374151;
+  }
+
+  /* --- Markdown content in popup --- */
+  .release-body-popup-scroll :global(h1),
+  .release-body-popup-scroll :global(h2),
+  .release-body-popup-scroll :global(h3),
+  .release-body-popup-scroll :global(h4) {
+    font-size: inherit;
+    font-weight: 600;
+    margin: 8px 0 4px;
+    color: var(--popup-text, #111827);
+  }
+  .release-body-popup-scroll :global(h1) { font-size: 14px; }
+  .release-body-popup-scroll :global(h2) { font-size: 13px; }
+  .release-body-popup-scroll :global(p) { margin: 4px 0; }
+  .release-body-popup-scroll :global(ul),
+  .release-body-popup-scroll :global(ol) { padding-left: 16px; margin: 4px 0; }
+  .release-body-popup-scroll :global(li) { margin: 2px 0; }
+  .release-body-popup-scroll :global(code) {
+    background: var(--popup-code-bg, #f3f4f6);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--popup-text, #111827);
+  }
+  :global(.dark) .release-body-popup-scroll :global(code) {
+    --popup-code-bg: #374151;
+  }
+  .release-body-popup-scroll :global(pre) {
+    background: var(--popup-pre-bg, #f9fafb);
+    padding: 8px;
+    border-radius: 4px;
+    overflow-x: auto;
+    margin: 6px 0;
+    border: 1px solid var(--popup-border, #e5e7eb);
+  }
+  :global(.dark) .release-body-popup-scroll :global(pre) {
+    --popup-pre-bg: #111827;
+  }
+  .release-body-popup-scroll :global(pre code) { background: none; padding: 0; }
+  .release-body-popup-scroll :global(a) { color: var(--popup-link, #2563eb); text-decoration: none; }
+  :global(.dark) .release-body-popup-scroll :global(a) { --popup-link: #60a5fa; }
+  .release-body-popup-scroll :global(a:hover) { text-decoration: underline; }
+  .release-body-popup-scroll :global(blockquote) {
+    border-left: 2px solid var(--popup-border, #e5e7eb);
+    padding-left: 8px;
+    margin: 4px 0;
+    color: var(--popup-muted, #6b7280);
+  }
+  :global(.dark) .release-body-popup-scroll :global(blockquote) {
+    --popup-muted: #9ca3af;
+  }
+  .release-body-popup-scroll :global(hr) {
+    border: none;
+    border-top: 1px solid var(--popup-border, #e5e7eb);
+    margin: 8px 0;
+  }
+  .release-body-popup-scroll :global(img) { max-width: 100%; border-radius: 4px; }
+  .release-body-popup-scroll :global(strong) { color: var(--popup-text, #111827); }
+
+  /* --- Full overlay --- */
+  .release-overlay-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .release-overlay-panel {
+    width: 100%;
+    max-width: 720px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    background: var(--overlay-bg, white);
+    color: var(--overlay-text, #111827);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    overflow: hidden;
+  }
+
+  :global(.dark) .release-overlay-panel {
+    --overlay-bg: #1f2937;
+    --overlay-text: #e5e7eb;
+  }
+
+  .release-overlay-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--overlay-border, #e5e7eb);
+    flex-shrink: 0;
+  }
+
+  :global(.dark) .release-overlay-header {
+    --overlay-border: #374151;
+  }
+
+  .release-overlay-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .release-overlay-close {
+    padding: 4px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--overlay-muted, #6b7280);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  :global(.dark) .release-overlay-close {
+    --overlay-muted: #9ca3af;
+  }
+
+  .release-overlay-close:hover {
+    background: var(--overlay-close-hover, #f3f4f6);
+  }
+
+  :global(.dark) .release-overlay-close:hover {
+    --overlay-close-hover: #374151;
+  }
+
+  .release-overlay-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .release-overlay-body::-webkit-scrollbar {
+    width: 5px;
+  }
+  .release-overlay-body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .release-overlay-body::-webkit-scrollbar-thumb {
+    background: var(--overlay-scrollbar, #d1d5db);
+    border-radius: 3px;
+  }
+  :global(.dark) .release-overlay-body::-webkit-scrollbar-thumb {
+    --overlay-scrollbar: #4b5563;
+  }
+
+  /* Markdown in overlay */
+  .release-overlay-body :global(h1) { font-size: 18px; font-weight: 700; margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--overlay-border, #e5e7eb); }
+  .release-overlay-body :global(h2) { font-size: 16px; font-weight: 600; margin: 14px 0 6px; }
+  .release-overlay-body :global(h3) { font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+  .release-overlay-body :global(p) { margin: 6px 0; }
+  .release-overlay-body :global(ul),
+  .release-overlay-body :global(ol) { padding-left: 20px; margin: 6px 0; }
+  .release-overlay-body :global(li) { margin: 3px 0; }
+  .release-overlay-body :global(code) {
+    background: var(--overlay-code-bg, #f3f4f6);
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  :global(.dark) .release-overlay-body :global(code) {
+    --overlay-code-bg: #374151;
+  }
+  .release-overlay-body :global(pre) {
+    background: var(--overlay-pre-bg, #f9fafb);
+    padding: 12px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 8px 0;
+    border: 1px solid var(--overlay-border, #e5e7eb);
+  }
+  :global(.dark) .release-overlay-body :global(pre) {
+    --overlay-pre-bg: #111827;
+  }
+  .release-overlay-body :global(pre code) { background: none; padding: 0; }
+  .release-overlay-body :global(a) { color: var(--overlay-link, #2563eb); text-decoration: none; }
+  :global(.dark) .release-overlay-body :global(a) { --overlay-link: #60a5fa; }
+  .release-overlay-body :global(a:hover) { text-decoration: underline; }
+  .release-overlay-body :global(blockquote) {
+    border-left: 3px solid var(--overlay-border, #e5e7eb);
+    padding-left: 12px;
+    margin: 6px 0;
+    color: var(--overlay-muted, #6b7280);
+  }
+  :global(.dark) .release-overlay-body :global(blockquote) {
+    --overlay-muted: #9ca3af;
+  }
+  .release-overlay-body :global(hr) {
+    border: none;
+    border-top: 1px solid var(--overlay-border, #e5e7eb);
+    margin: 12px 0;
+  }
+  .release-overlay-body :global(img) { max-width: 100%; border-radius: 6px; margin: 8px 0; }
+  .release-overlay-body :global(strong) { font-weight: 600; }
+  .release-overlay-body :global(table) {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 8px 0;
+  }
+  .release-overlay-body :global(th),
+  .release-overlay-body :global(td) {
+    border: 1px solid var(--overlay-border, #e5e7eb);
+    padding: 6px 10px;
+    text-align: left;
+  }
+  .release-overlay-body :global(th) {
+    background: var(--overlay-table-header, #f9fafb);
+    font-weight: 600;
+  }
+  :global(.dark) .release-overlay-body :global(th) {
+    --overlay-table-header: #374151;
+  }
+</style>
