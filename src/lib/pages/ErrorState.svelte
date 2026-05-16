@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from "../i18n/index.svelte";
+
   let { message, onRetry }: { message: string; onRetry?: () => void } = $props();
 </script>
 
@@ -12,7 +14,7 @@
       onclick={onRetry}
       class="mt-3 px-4 py-1.5 bg-gray-700 rounded text-sm text-gray-300 hover:bg-gray-600 transition-colors"
     >
-      Retry
+      {t("common.retry")}
     </button>
   {/if}
 </div>

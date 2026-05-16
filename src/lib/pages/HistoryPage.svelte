@@ -7,6 +7,7 @@
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import DetailPage from "./DetailPage.svelte";
+  import { t } from "../i18n/index.svelte";
 
   let history = $state<ViewRecord[]>([]);
   let favMap = $state<Record<number, boolean>>({});
@@ -75,13 +76,13 @@
   {:else}
     <div class="p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">History</h2>
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("history.title")}</h2>
         {#if history.length > 0}
           <button
             onclick={handleClearHistory}
             class="text-xs px-2.5 py-1 rounded bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
           >
-            Clear History
+            {t("history.clear")}
           </button>
         {/if}
       </div>
@@ -89,7 +90,7 @@
       {#if loading}
         <LoadingSkeleton count={4} />
       {:else if history.length === 0}
-        <EmptyState message="No view history yet. Open a repo to start tracking." />
+        <EmptyState message={t("history.empty")} />
       {:else}
         <div class="space-y-2">
           {#each history as record (record.repo_id)}

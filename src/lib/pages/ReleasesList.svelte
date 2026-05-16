@@ -7,6 +7,7 @@
   import { findAssetForPlatform } from "../releases";
   import DownloadProgress from "./DownloadProgress.svelte";
   import MarkdownIt from "markdown-it";
+  import { t, getLocale } from "../i18n/index.svelte";
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -65,19 +66,19 @@
   });
 
   function platformLabel(p: Platform): string {
-    if (p === "macos") return " macOS";
-    if (p === "windows") return "⊞ Windows";
-    return "✦ Linux";
+    if (p === "macos") return t("releases.platformMacos");
+    if (p === "windows") return t("releases.platformWindows");
+    return t("releases.platformLinux");
   }
 
   function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024) return `${bytes} ${t("releases.bytes")}`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ${t("releases.kb")}`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} ${t("releases.mb")}`;
   }
 
   function formatDate(date: string): string {
-    return new Date(date).toLocaleDateString("zh-CN", {
+    return new Date(date).toLocaleDateString(getLocale(), {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -91,7 +92,7 @@
 
 <div class="p-4 space-y-3">
   {#if releases.length === 0}
-    <p class="text-sm text-gray-500 dark:text-gray-500 text-center py-8">No releases found</p>
+    <p class="text-sm text-gray-500 dark:text-gray-500 text-center py-8">{t("releases.noReleases")}</p>
   {:else}
     {#each releases as release (release.id)}
       {@const matchingAsset = platform ? findAssetForPlatform(release.assets, platform) : null}
@@ -116,7 +117,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
-                <span class="text-xs text-green-600 dark:text-green-400 font-medium">{matchingAsset.name} — Downloaded</span>
+                <span class="text-xs text-green-600 dark:text-green-400 font-medium">{matchingAsset.name} — {t("releases.downloaded")}</span>
               </div>
             {:else if state?.status === "error"}
               <div class="flex items-center gap-2 px-3 py-2 rounded bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
@@ -128,7 +129,7 @@
                   onclick={() => retryDownload(matchingAsset.browser_download_url, matchingAsset.name, release.tag_name)}
                   class="px-2 py-1 bg-red-600 hover:bg-red-500 rounded text-white transition-colors text-xs cursor-pointer flex-shrink-0"
                 >
-                  Retry
+                  {t("releases.retry")}
                 </button>
               </div>
             {:else}
@@ -139,7 +140,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Download for {platformLabel(platform!)}
+                {t("releases.downloadFor", { platform: platformLabel(platform!) })}
               </button>
             {/if}
           </div>
@@ -174,7 +175,7 @@
                     onclick={(e) => { e.stopPropagation(); openDetail(release); }}
                     class="release-body-popup-detail-btn"
                   >
-                    View full release notes
+                    {t("releases.fullReleaseNotes")}
                   </button>
                 </div>
               </div>
@@ -198,16 +199,16 @@
                     onclick={() => retryDownload(asset.browser_download_url, asset.name, release.tag_name)}
                     class="px-2 py-1 bg-red-600 hover:bg-red-500 rounded text-white transition-colors text-xs cursor-pointer"
                   >
-                    Retry
+                    {t("releases.retry")}
                   </button>
                 {:else if downloadStates.get(asset.browser_download_url)?.status === "completed"}
-                  <span class="text-xs text-green-500">Downloaded</span>
+                  <span class="text-xs text-green-500">{t("releases.downloaded")}</span>
                 {:else}
                   <button
                     class="px-2 py-1 bg-blue-600 hover:bg-blue-500 rounded text-white transition-colors text-xs cursor-pointer"
                     onclick={() => downloadAsset(asset.browser_download_url, asset.name, release.tag_name, repoId, repoFullName)}
                   >
-                    Download
+                    {t("releases.download")}
                   </button>
                 {/if}
               </div>
@@ -232,7 +233,7 @@
       onclick={(e) => e.stopPropagation()}
     >
       <div class="release-overlay-header">
-        <span class="release-overlay-title">{detailRelease.tag_name} Release Notes</span>
+        <span class="release-overlay-title">{t("releases.releaseNotesTitle", { tag: detailRelease.tag_name })}</span>
         <button onclick={closeDetail} class="release-overlay-close">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />

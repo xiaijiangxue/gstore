@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade, fly } from "svelte/transition";
+  import { t } from "../i18n/index.svelte";
 
   let { message, type, onDismiss }: { message: string; type?: "success" | "error" | "info"; onDismiss: () => void } = $props();
 
@@ -18,7 +19,7 @@
   >
     <div class="flex items-center gap-2">
       <span>{message}</span>
-      <button onclick={onDismiss} class="ml-2 opacity-70 hover:opacity-100" aria-label="Dismiss">&times;</button>
+      <button onclick={onDismiss} class="ml-2 opacity-70 hover:opacity-100" aria-label={t("common.dismiss")}>&times;</button>
     </div>
   </div>
 {/key}

@@ -7,6 +7,7 @@
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import DetailPage from "./DetailPage.svelte";
+  import { t } from "../i18n/index.svelte";
 
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
@@ -65,12 +66,12 @@
     </div>
   {:else}
     <div class="p-4 h-full flex flex-col overflow-y-auto">
-      <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">Favorites</h2>
+      <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">{t("favorites.title")}</h2>
 
       {#if loading}
         <LoadingSkeleton count={4} />
       {:else if favorites.length === 0}
-        <EmptyState message="No favorites yet. Search and star a project to get started." />
+        <EmptyState message={t("favorites.empty")} />
       {:else}
         <div class="space-y-2">
           {#each favorites as fav (fav.repo_id)}

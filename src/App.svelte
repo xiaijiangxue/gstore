@@ -6,6 +6,7 @@
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
+  import { getLocale } from "./lib/i18n/index.svelte";
 
   let activeTab = $state<"search" | "favorites" | "history" | "settings">("search");
 
@@ -71,6 +72,11 @@
     initTheme();
   });
 
+  // Keep html lang attribute in sync with locale
+  $effect(() => {
+    document.documentElement.lang = getLocale();
+  });
+
   // Expose showToast globally for child components
   (window as any).showToast = showToast;
 </script>
@@ -82,9 +88,11 @@
     <div class="h-full" class:hidden={activeTab !== "search"}>
       <SearchPage />
     </div>
-    <div class="h-full" class:hidden={activeTab !== "favorites"}>
-      <FavoritesPage />
-    </div>
+    {#if activeTab === "favorites"}
+      <div class="h-full">
+        <FavoritesPage />
+      </div>
+    {/if}
     <div class="h-full" class:hidden={activeTab !== "history"}>
       <HistoryPage />
     </div>

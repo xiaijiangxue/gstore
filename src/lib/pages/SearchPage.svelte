@@ -7,16 +7,24 @@
   import ErrorState from "./ErrorState.svelte";
   import EmptyState from "./EmptyState.svelte";
   import DetailPage from "./DetailPage.svelte";
+  import { t } from "../i18n/index.svelte";
 
   let query = $state("");
   let results = $state<GitHubRepo[]>([]);
   let loading = $state(false);
   let loadingMore = $state(false);
-  let error = $state<string | null>(null);
+  let errorType = $state<"rateLimit" | "network" | "loadMore" | null>(null);
   let page = $state(1);
   let hasMore = $state(true);
   let selectedRepo = $state<GitHubRepo | null>(null);
   let favoriteIds = $state<Set<number>>(new Set());
+
+  let errorMessage = $derived(
+    errorType === "rateLimit" ? t("search.rateLimitError")
+    : errorType === "network" ? t("search.networkError")
+    : errorType === "loadMore" ? t("search.loadMoreFailed")
+    : ""
+  );
 
   async function loadFavorites() {
     const favs = await getFavorites();
@@ -27,7 +35,7 @@
     const q = query.trim();
     if (!q) return;
     loading = true;
-    error = null;
+    errorType = null;
     results = [];
     page = 1;
     hasMore = true;
@@ -38,7 +46,7 @@
       results = result.items;
       hasMore = result.items.length === 30;
     } catch (e: any) {
-      error = e.isRateLimit ? "API rate limit exceeded. Please configure a GitHub Token in Settings." : e.message || "Network error. Please check your connection.";
+      errorType = e.isRateLimit ? "rateLimit" : "network";
     } finally {
       loading = false;
     }
@@ -53,7 +61,7 @@
       page++;
       hasMore = result.items.length === 30;
     } catch (e: any) {
-      error = e.message || "Failed to load more results.";
+      errorType = "loadMore";
     } finally {
       loadingMore = false;
     }
@@ -102,7 +110,7 @@
       <div class="relative mb-4">
         <input
           type="text"
-          placeholder="Search GitHub projects..."
+          placeholder={t("search.placeholder")}
           bind:value={query}
           onkeydown={(e) => e.key === "Enter" && handleSearch()}
           class="w-full px-4 py-2.5 pl-10 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
@@ -114,8 +122,8 @@
 
       {#if loading}
         <LoadingSkeleton count={5} />
-      {:else if error}
-        <ErrorState message={error} onRetry={handleSearch} />
+      {:else if errorType}
+        <ErrorState message={errorMessage} onRetry={handleSearch} />
       {:else if results.length > 0}
         <div class="space-y-2">
           {#each results as repo (repo.id)}
@@ -135,16 +143,16 @@
                 onclick={loadMore}
                 class="w-full py-3 text-sm text-gray-400 hover:text-gray-200 transition-colors"
               >
-                Load more
+                {t("search.loadMore")}
               </button>
             {/if}
           {/if}
         </div>
       {:else if query.trim()}
-        <EmptyState message="No repositories found" />
+        <EmptyState message={t("search.noResults")} />
       {:else}
         <div class="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-500">
-          <p>Enter a keyword to search GitHub repositories</p>
+          <p>{t("search.emptyPrompt")}</p>
         </div>
       {/if}
     </div>
