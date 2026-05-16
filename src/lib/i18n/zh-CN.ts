@@ -9,6 +9,7 @@ export default {
     trending: "趋势",
     downloads: "下载",
     history: "历史",
+    updates: "更新",
     settings: "设置",
     navAriaLabel: "主导航",
     toggleTheme: "切换主题",

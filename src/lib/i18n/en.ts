@@ -9,6 +9,7 @@ export default {
     trending: "Trending",
     downloads: "Downloads",
     history: "History",
+    updates: "Updates",
     settings: "Settings",
     navAriaLabel: "Main navigation",
     toggleTheme: "Toggle theme",

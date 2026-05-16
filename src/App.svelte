@@ -6,6 +6,7 @@
   import TrendingPage from "./lib/pages/TrendingPage.svelte";
   import DownloadsPage from "./lib/pages/DownloadsPage.svelte";
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
+  import UpdatesPage from "./lib/pages/UpdatesPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
   import { initLocale, getLocale, subscribe } from "./lib/i18n/index";
@@ -13,8 +14,10 @@
 
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
+  import { refreshInbox } from "./lib/updateInbox";
+  import { getUnreadCount } from "./lib/db/release_inbox";
 
-  type Tab = "search" | "favorites" | "history" | "trending" | "downloads" | "settings";
+  type Tab = "search" | "favorites" | "history" | "trending" | "downloads" | "updates" | "settings";
 
   let activeTab = $state<Tab>("search");
   let mountedTabs = $state<Record<Tab, boolean>>({
@@ -23,9 +26,11 @@
     history: false,
     trending: false,
     downloads: false,
+    updates: false,
     settings: false,
   });
   let localeTick = $state(0);
+  let unreadCount = $state(0);
 
   $effect(() => {
     const unsub = subscribe(() => localeTick++);
@@ -64,6 +69,11 @@
     activeTab = tab;
     mountedTabs = { ...mountedTabs, [tab]: true };
     setBackHandler(null);
+    if (tab === "updates") {
+      refreshInbox().then(() => {
+        getUnreadCount().then((n) => { unreadCount = n; });
+      }).catch(() => {});
+    }
   }
 
   // Keyboard shortcuts
@@ -144,7 +154,7 @@
 
 <div class="flex h-screen overflow-hidden bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
 {#key localeTick}
-  <Sidebar {activeTab} onTabChange={switchTab} />
+  <Sidebar {activeTab} {unreadCount} onTabChange={switchTab} />
 
   <main class="flex-1 overflow-hidden">
     {#if mountedTabs.search}
@@ -175,6 +185,11 @@
     {#if mountedTabs.settings}
       <div class="h-full" class:hidden={activeTab !== "settings"}>
         <SettingsPage />
+      </div>
+    {/if}
+    {#if mountedTabs.updates}
+      <div class="h-full" class:hidden={activeTab !== "updates"}>
+        <UpdatesPage onReadChange={(n) => { unreadCount = n; }} />
       </div>
     {/if}
   </main>

@@ -14,6 +14,8 @@
   import { getPlatform } from "../platform";
   import { findAssetForPlatform } from "../releases";
   import { getReleases } from "../github/releases";
+  import { getStarredRepos } from "../github/starred";
+  import { addFavorite } from "../db/favorites";
 
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
@@ -82,6 +84,8 @@
   }
 
   let downloadingRepos = $state<Set<number>>(new Set());
+  let importingStars = $state(false);
+  let importProgress = $state("");
 
   async function handleDownloadLatest(fav: Favorite) {
     if (downloadingRepos.has(fav.repo_id)) return;
@@ -117,6 +121,47 @@
     }
   }
 
+  async function handleImportStars() {
+    importingStars = true;
+    importProgress = "Importing...";
+    let imported = 0;
+    let skipped = 0;
+    let page = 1;
+    try {
+      while (true) {
+        importProgress = `Importing page ${page}...`;
+        const repos = await getStarredRepos(page);
+        if (repos.length === 0) break;
+        for (const repo of repos) {
+          try {
+            await addFavorite({
+              repo_id: repo.id,
+              full_name: repo.full_name,
+              owner: repo.owner.login,
+              avatar_url: repo.owner.avatar_url,
+              description: repo.description,
+              language: repo.language,
+              stars: repo.stargazers_count,
+              html_url: repo.html_url,
+            });
+            imported++;
+          } catch {
+            skipped++;
+          }
+        }
+        if (repos.length < 100) break;
+        page++;
+      }
+      (window as any).showToast?.(`Imported ${imported} projects${skipped > 0 ? `, ${skipped} already existed` : ""}`, "success");
+      await refreshFavorites();
+    } catch (err: any) {
+      (window as any).showToast?.(`Import stopped: imported ${imported} projects, error: ${err.message || err}`, "error");
+    } finally {
+      importingStars = false;
+      importProgress = "";
+    }
+  }
+
   async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string }) {
     const isNowFav = await toggleFavorite(repo.id, {
       full_name: repo.full_name,
@@ -138,13 +183,21 @@
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("favorites.title")}</h2>
         {#if favorites.length > 0}
-          <button
-            onclick={async () => {
-              checkingUpdates = true;
-              try {
-                const updates = await checkForUpdates();
-                if (updates.length > 0) {
-                  (window as any).showToast?.(t("favorites.updatesFound", { count: updates.length }), "info");
+          <div class="flex gap-2">
+            <button
+              onclick={handleImportStars}
+              disabled={importingStars}
+              class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+            >
+              {importingStars ? importProgress : "Import GitHub Stars"}
+            </button>
+            <button
+              onclick={async () => {
+                checkingUpdates = true;
+                try {
+                  const updates = await checkForUpdates();
+                  if (updates.length > 0) {
+                    (window as any).showToast?.(t("favorites.updatesFound", { count: updates.length }), "info");
                 } else {
                   (window as any).showToast?.(t("favorites.upToDate"), "success");
                 }
@@ -159,6 +212,7 @@
           >
             {t("favorites.checkUpdates")}
           </button>
+          </div>
         {/if}
       </div>
 

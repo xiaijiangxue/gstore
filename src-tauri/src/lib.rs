@@ -58,6 +58,31 @@ pub fn run() {
               ALTER TABLE download_history ADD COLUMN status TEXT NOT NULL DEFAULT 'completed';
               ALTER TABLE download_history ADD COLUMN error_message TEXT;",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 4,
+        description: "create release inbox and read tracking tables",
+        sql: "CREATE TABLE IF NOT EXISTS release_inbox (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                repo_full_name TEXT NOT NULL,
+                tag_name TEXT NOT NULL,
+                release_name TEXT,
+                body TEXT,
+                html_url TEXT,
+                published_at TEXT NOT NULL,
+                fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(repo_id, tag_name)
+              );
+
+              CREATE TABLE IF NOT EXISTS release_reads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                tag_name TEXT NOT NULL,
+                read_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(repo_id, tag_name)
+              );",
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

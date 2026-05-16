@@ -1,0 +1,189 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type { InboxEntry } from "../db/release_inbox";
+  import { getInboxEntries, markAsRead, markAllAsRead, getReadSet } from "../db/release_inbox";
+  import { downloadAsset } from "../downloads";
+  import { getPlatform, type Platform } from "../platform";
+  import { findAssetForPlatform } from "../releases";
+  import { getReleases } from "../github/releases";
+  import { t } from "../i18n/index";
+  import EmptyState from "./EmptyState.svelte";
+  import LoadingSkeleton from "./LoadingSkeleton.svelte";
+
+  let { onReadChange }: { onReadChange?: (n: number) => void } = $props();
+
+  let entries = $state<InboxEntry[]>([]);
+  let readSet = $state<Set<string>>(new Set());
+  let loading = $state(true);
+  let platformFilter = $state<"all" | Platform>("all");
+  let filtering = $state(false);
+  let currentPlatform = $state<Platform>("macos");
+
+  onMount(() => {
+    getPlatform().then((p) => { currentPlatform = p; });
+    loadEntries();
+  });
+
+  async function loadEntries() {
+    loading = true;
+    try {
+      const [e, r] = await Promise.all([getInboxEntries(), getReadSet()]);
+      entries = e;
+      readSet = r;
+    } catch {
+      entries = [];
+      readSet = new Set();
+    } finally {
+      loading = false;
+    }
+  }
+
+  function key(r: { repo_id: number; tag_name: string }) {
+    return `${r.repo_id}:${r.tag_name}`;
+  }
+
+  function isRead(entry: InboxEntry): boolean {
+    return readSet.has(key(entry));
+  }
+
+  async function handleMarkRead(entry: InboxEntry) {
+    if (isRead(entry)) return;
+    await markAsRead(entry.repo_id, entry.tag_name);
+    readSet.add(key(entry));
+    readSet = new Set(readSet);
+    onReadChange?.(entries.length - readSet.size);
+  }
+
+  async function handleMarkAllRead() {
+    await markAllAsRead();
+    const readKeys = new Set(entries.map((e) => key(e)));
+    readSet = readKeys;
+    readSet = new Set(readSet);
+    onReadChange?.(0);
+  }
+
+  async function handleDownload(entry: InboxEntry) {
+    try {
+      const [owner, repo] = entry.repo_full_name.split("/");
+      const releases = await getReleases(owner, repo);
+      if (releases.length === 0) {
+        (window as any).showToast?.("No releases found", "info");
+        return;
+      }
+      const release = releases.find((r) => r.tag_name === entry.tag_name) || releases[0];
+      const asset = findAssetForPlatform(release.assets, currentPlatform);
+      if (!asset) {
+        (window as any).showToast?.("No asset available for your platform", "info");
+        return;
+      }
+      await downloadAsset(
+        asset.browser_download_url,
+        asset.name,
+        release.tag_name,
+        entry.repo_id,
+        entry.repo_full_name
+      );
+      (window as any).showToast?.("Download started", "success");
+    } catch (err) {
+      console.error("Download failed:", err);
+      (window as any).showToast?.("Download failed", "error");
+    }
+  }
+
+  const filtered = $derived(
+    platformFilter === "all"
+      ? entries
+      : entries
+  );
+
+  function timeAgo(dateStr: string): string {
+    const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+    if (seconds < 60) return "just now";
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days}d ago`;
+    const months = Math.floor(days / 30);
+    return `${months}mo ago`;
+  }
+
+  const filters: { id: typeof platformFilter; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "macos", label: "macOS" },
+    { id: "windows", label: "Windows" },
+    { id: "linux", label: "Linux" },
+  ];
+</script>
+
+<div class="p-4 h-full flex flex-col overflow-y-auto">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Updates</h2>
+    <div class="flex gap-2 items-center">
+      {#if entries.length > 0}
+        <button
+          onclick={handleMarkAllRead}
+          class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+        >
+          Mark All Read
+        </button>
+      {/if}
+    </div>
+  </div>
+
+  <div class="flex gap-1.5 mb-4">
+    {#each filters as f}
+      <button
+        onclick={() => { platformFilter = f.id; }}
+        class="px-2.5 py-1 text-xs rounded-full transition-colors {platformFilter === f.id ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}"
+      >
+        {f.label}
+      </button>
+    {/each}
+  </div>
+
+  {#if loading}
+    <LoadingSkeleton count={5} />
+  {:else if filtered.length === 0}
+    <EmptyState message="No updates yet. Add favorites and check back later." />
+  {:else}
+    <div class="space-y-2">
+      {#each filtered as entry}
+        <div
+          class="flex items-start gap-3 p-3 rounded-lg transition-colors cursor-pointer {isRead(entry) ? 'bg-white dark:bg-gray-900/50' : 'bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/30'}"
+          onclick={() => handleMarkRead(entry)}
+        >
+          <div class="flex-shrink-0 mt-0.5">
+            {#if isRead(entry)}
+              <div class="w-3 h-3 rounded-full bg-gray-300 dark:bg-gray-600"></div>
+            {:else}
+              <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+            {/if}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-baseline gap-2">
+              <span class="font-medium text-sm text-gray-900 dark:text-gray-100 {isRead(entry) ? '' : 'font-semibold'}">
+                {entry.repo_full_name}
+              </span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">{entry.tag_name}</span>
+              <span class="text-xs text-gray-400 dark:text-gray-500 ml-auto">{timeAgo(entry.published_at)}</span>
+            </div>
+            {#if entry.body}
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
+                {entry.body.slice(0, 200)}{entry.body.length > 200 ? "..." : ""}
+              </p>
+            {/if}
+          </div>
+          <button
+            onclick={(e) => { e.stopPropagation(); handleDownload(entry); }}
+            class="flex-shrink-0 px-2.5 py-1 text-xs rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            aria-label="Download"
+          >
+            Download
+          </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
