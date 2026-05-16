@@ -7,6 +7,7 @@
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
   import { getLocale } from "./lib/i18n/index.svelte";
+  import { goBack, setBackHandler } from "./lib/stores/navigation";
 
   let activeTab = $state<"search" | "favorites" | "history" | "settings">("search");
 
@@ -32,6 +33,7 @@
 
   function switchTab(tab: "search" | "favorites" | "history" | "settings") {
     activeTab = tab;
+    setBackHandler(null);
   }
 
   // Keyboard shortcuts
@@ -61,6 +63,8 @@
             searchInput?.focus();
             break;
         }
+      } else if (e.key === "Escape") {
+        goBack();
       }
     }
     window.addEventListener("keydown", handleKey);

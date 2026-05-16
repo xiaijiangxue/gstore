@@ -8,6 +8,7 @@
   import EmptyState from "./EmptyState.svelte";
   import DetailPage from "./DetailPage.svelte";
   import { t } from "../i18n/index.svelte";
+  import { setBackHandler } from "../stores/navigation";
 
   let query = $state("");
   let results = $state<GitHubRepo[]>([]);
@@ -89,10 +90,12 @@
 
   function selectRepo(repo: GitHubRepo) {
     selectedRepo = repo;
+    setBackHandler(backToList);
   }
 
   function backToList() {
     selectedRepo = null;
+    setBackHandler(null);
   }
 
   $effect(() => {

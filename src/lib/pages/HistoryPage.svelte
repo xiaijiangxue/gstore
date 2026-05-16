@@ -8,6 +8,7 @@
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import DetailPage from "./DetailPage.svelte";
   import { t } from "../i18n/index.svelte";
+  import { setBackHandler } from "../stores/navigation";
 
   let history = $state<ViewRecord[]>([]);
   let favMap = $state<Record<number, boolean>>({});
@@ -26,6 +27,7 @@
   });
 
   function openDetail(record: ViewRecord) {
+    setBackHandler(backToList);
     selectedRepo = {
       id: record.repo_id,
       full_name: record.full_name,
@@ -50,6 +52,7 @@
 
   function backToList() {
     selectedRepo = null;
+    setBackHandler(null);
   }
 
   async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string }) {
