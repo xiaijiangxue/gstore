@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { GitHubRepo } from "../github/types";
-  import { searchRepositories } from "../github/search";
+  import type { Repo } from "../adapters/types";
+  import { getAdapter } from "../adapters/index";
   import { addViewRecord } from "../db/view_history";
   import SearchResultCard from "./SearchResultCard.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
@@ -10,10 +10,10 @@
   import { setBackHandler } from "../stores/navigation";
   import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
 
-  let results = $state<GitHubRepo[]>([]);
+  let results = $state<Repo[]>([]);
   let loading = $state(true);
   let errorType = $state<"error" | null>(null);
-  let selectedRepo = $state<GitHubRepo | null>(null);
+  let selectedRepo = $state<Repo | null>(null);
   let favoriteIds = $state<Set<number>>(new Set());
   let period = $state<"daily" | "weekly" | "monthly">("weekly");
   let trendingRequestId = 0;
@@ -36,7 +36,7 @@
     const days = period === "daily" ? 1 : period === "weekly" ? 7 : 30;
     const dateStr = dateDaysAgo(days);
     try {
-      const result = await searchRepositories(`stars:>100 pushed:>${dateStr}`, 1, { sort: "stars" });
+      const result = await getAdapter("github").search(`stars:>100 pushed:>${dateStr}`, 1, { sort: "stars" });
       if (requestId !== trendingRequestId) return;
       results = result.items;
     } catch {
@@ -47,7 +47,7 @@
     }
   }
 
-  function selectRepo(repo: GitHubRepo) {
+  function selectRepo(repo: Repo) {
     void addViewRecord({
       repo_id: repo.id,
       full_name: repo.full_name,
@@ -55,8 +55,9 @@
       avatar_url: repo.owner.avatar_url,
       description: repo.description,
       language: repo.language,
-      stars: repo.stargazers_count,
+      stars: repo.stars,
       html_url: repo.html_url,
+      source: "github",
     }).catch((e) => console.error("addViewRecord failed:", e));
     selectedRepo = repo;
     setBackHandler(backToList);
@@ -67,16 +68,16 @@
     setBackHandler(null);
   }
 
-  async function toggleFavorite(repo: GitHubRepo) {
+  async function toggleFavorite(repo: Repo) {
     const isNowFav = await toggleFavoriteStore(repo.id, {
       full_name: repo.full_name,
       owner: repo.owner.login,
       avatar_url: repo.owner.avatar_url,
       description: repo.description,
       language: repo.language,
-      stars: repo.stargazers_count,
+      stars: repo.stars,
       html_url: repo.html_url,
-    });
+    }, "github");
     const next = new Set(favoriteIds);
     if (isNowFav) {
       next.add(repo.id);
@@ -103,7 +104,7 @@
 <div class="h-full flex">
   {#if selectedRepo}
     <div class="flex-1 min-h-0">
-      <DetailPage repo={selectedRepo} onBack={backToList} />
+      <DetailPage repo={selectedRepo as any} onBack={backToList} />
     </div>
   {:else}
     <div class="flex-1 flex flex-col p-4 overflow-y-auto">
@@ -129,7 +130,7 @@
         <div class="space-y-2">
           {#each results as repo (repo.id)}
             <SearchResultCard
-              {repo}
+              repo={repo as any}
               isFavorite={favoriteIds.has(repo.id)}
               onToggleFavorite={() => toggleFavorite(repo)}
               onSelect={() => selectRepo(repo)}

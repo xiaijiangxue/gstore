@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Favorite } from "../db/favorites";
   import { addViewRecord } from "../db/view_history";
-  import type { GitHubRepo } from "../github/types";
+  import type { Repo } from "../adapters/types";
+  import { getAdapter } from "../adapters/index";
   import SearchResultCard from "./SearchResultCard.svelte";
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
@@ -13,7 +14,6 @@
   import { downloadAsset } from "../downloads";
   import { getPlatform } from "../platform";
   import { findAssetForPlatform } from "../releases";
-  import { getReleases } from "../github/releases";
   import { getStarredRepos } from "../github/starred";
   import { addFavorite } from "../db/favorites";
   import { getSetting } from "../stores/settings";
@@ -21,7 +21,7 @@
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
   let checkingUpdates = $state(false);
-  let selectedRepo = $state<GitHubRepo | null>(null);
+  let selectedRepo = $state<Repo | null>(null);
 
   async function refreshFavorites() {
     favorites = await loadFavorites();
@@ -46,6 +46,7 @@
   });
 
   function openDetail(fav: Favorite) {
+    const source = (fav.source || "github") as any;
     void addViewRecord({
       repo_id: fav.repo_id,
       full_name: fav.full_name,
@@ -55,6 +56,7 @@
       language: fav.language,
       stars: fav.stars,
       html_url: fav.html_url,
+      source,
     }).catch((e) => console.error("addViewRecord failed:", e));
     setBackHandler(backToList);
     selectedRepo = {
@@ -68,15 +70,15 @@
       },
       description: fav.description,
       html_url: fav.html_url || `https://github.com/${fav.full_name}`,
-      homepage: null,
       language: fav.language,
-      stargazers_count: fav.stars,
-      forks_count: 0,
-      open_issues_count: 0,
+      stars: fav.stars,
+      forks: 0,
+      open_issues: 0,
       topics: [],
       license: null,
       updated_at: fav.added_at,
-    } as GitHubRepo;
+      source,
+    } as Repo;
   }
 
   function backToList() {
@@ -94,7 +96,8 @@
     try {
       const platform = await getPlatform();
       const [owner, repo] = fav.full_name.split("/");
-      const releases = await getReleases(owner, repo);
+      const source = fav.source || "github";
+      const releases = await getAdapter(source as any).getReleases(owner, repo);
       if (releases.length === 0) {
         (window as any).showToast?.(t("favorites.noReleases"), "info");
         return;
@@ -175,11 +178,11 @@
     }
   }
 
-  async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string }) {
+  async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string; source?: string }) {
     const isNowFav = await toggleFavorite(repo.id, {
       full_name: repo.full_name,
       owner: repo.owner,
-    });
+    }, repo.source);
     if (!isNowFav) {
       favorites = favorites.filter((f) => f.repo_id !== repo.id);
     }
@@ -257,9 +260,10 @@
                   topics: [],
                   license: null,
                   updated_at: fav.added_at,
+                  source: fav.source || "github",
                 } as any}
                 isFavorite={true}
-                onToggleFavorite={() => handleToggleFavorite({ id: fav.repo_id, full_name: fav.full_name, owner: fav.owner })}
+                onToggleFavorite={() => handleToggleFavorite({ id: fav.repo_id, full_name: fav.full_name, owner: fav.owner, source: fav.source })}
                 onSelect={() => openDetail(fav)}
               />
               <button

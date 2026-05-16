@@ -83,6 +83,75 @@ pub fn run() {
                 UNIQUE(repo_id, tag_name)
               );",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 5,
+        description: "add source column to favorites, view_history, release_inbox, release_reads",
+        sql: "CREATE TABLE IF NOT EXISTS favorites_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                full_name TEXT NOT NULL,
+                owner TEXT NOT NULL,
+                avatar_url TEXT,
+                description TEXT,
+                language TEXT,
+                stars INTEGER DEFAULT 0,
+                html_url TEXT,
+                added_at TEXT NOT NULL DEFAULT (datetime('now')),
+                source TEXT NOT NULL DEFAULT 'github',
+                UNIQUE(repo_id, source)
+            );
+            INSERT INTO favorites_new SELECT *, 'github' FROM favorites;
+            DROP TABLE favorites;
+            ALTER TABLE favorites_new RENAME TO favorites;
+
+            CREATE TABLE IF NOT EXISTS view_history_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                full_name TEXT NOT NULL,
+                owner TEXT NOT NULL,
+                avatar_url TEXT,
+                description TEXT,
+                language TEXT,
+                stars INTEGER DEFAULT 0,
+                html_url TEXT,
+                viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+                source TEXT NOT NULL DEFAULT 'github',
+                UNIQUE(repo_id, source)
+            );
+            INSERT INTO view_history_new SELECT *, 'github' FROM view_history;
+            DROP TABLE view_history;
+            ALTER TABLE view_history_new RENAME TO view_history;
+
+            CREATE TABLE IF NOT EXISTS release_inbox_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                repo_full_name TEXT NOT NULL,
+                tag_name TEXT NOT NULL,
+                release_name TEXT,
+                body TEXT,
+                html_url TEXT,
+                published_at TEXT NOT NULL,
+                fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+                source TEXT NOT NULL DEFAULT 'github',
+                UNIQUE(repo_id, tag_name, source)
+            );
+            INSERT INTO release_inbox_new SELECT *, 'github' FROM release_inbox;
+            DROP TABLE release_inbox;
+            ALTER TABLE release_inbox_new RENAME TO release_inbox;
+
+            CREATE TABLE IF NOT EXISTS release_reads_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                tag_name TEXT NOT NULL,
+                read_at TEXT NOT NULL DEFAULT (datetime('now')),
+                source TEXT NOT NULL DEFAULT 'github',
+                UNIQUE(repo_id, tag_name, source)
+            );
+            INSERT INTO release_reads_new SELECT *, 'github' FROM release_reads;
+            DROP TABLE release_reads;
+            ALTER TABLE release_reads_new RENAME TO release_reads;",
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

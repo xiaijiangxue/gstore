@@ -1,5 +1,5 @@
 import { loadFavorites } from "./stores/favorites";
-import { getReleases } from "./github/releases";
+import { getAdapter } from "./adapters/index";
 import { insertInboxEntry } from "./db/release_inbox";
 
 export async function refreshInbox(): Promise<void> {
@@ -13,10 +13,11 @@ export async function refreshInbox(): Promise<void> {
     while (index < favorites.length) {
       const fav = favorites[index++];
       try {
-        const releases = await getReleases(
+        const source = fav.source || "github";
+        const repoName = fav.full_name.split("/")[1] || fav.full_name;
+        const releases = await getAdapter(source as any).getReleases(
           fav.owner,
-          fav.full_name.split("/")[1] || fav.full_name,
-          1
+          repoName
         );
         if (releases.length === 0) continue;
 
@@ -29,6 +30,7 @@ export async function refreshInbox(): Promise<void> {
           body: latest.body,
           html_url: latest.html_url,
           published_at: latest.published_at,
+          source,
         });
       } catch {
         continue;

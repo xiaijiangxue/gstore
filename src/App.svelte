@@ -9,7 +9,7 @@
   import UpdatesPage from "./lib/pages/UpdatesPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
-  import { initLocale, getLocale, subscribe } from "./lib/i18n/index";
+  import { initLocale, getLocale, subscribe, t } from "./lib/i18n/index";
   import { initDownloads } from "./lib/stores/downloads";
 
   import { goBack, setBackHandler } from "./lib/stores/navigation";
@@ -31,6 +31,7 @@
   let localeTick = $state(0);
   let unreadCount = $state(0);
   let updatesRefreshKey = $state(0);
+  let historyRefreshKey = $state(0);
 
   $effect(() => {
     const unsub = subscribe(() => localeTick++);
@@ -71,6 +72,9 @@
     setBackHandler(null);
     if (tab === "updates") {
       updatesRefreshKey++;
+    }
+    if (tab === "history") {
+      historyRefreshKey++;
     }
   }
 
@@ -177,7 +181,7 @@
     {/if}
     {#if mountedTabs.history}
       <div class="h-full" class:hidden={activeTab !== "history"}>
-        <HistoryPage />
+        <HistoryPage refreshKey={historyRefreshKey} />
       </div>
     {/if}
     {#if mountedTabs.settings}

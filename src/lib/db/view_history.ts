@@ -11,6 +11,7 @@ export interface ViewRecord {
   stars: number;
   html_url: string | null;
   viewed_at: string;
+  source: string;
 }
 
 export interface ViewRecordInput {
@@ -22,6 +23,7 @@ export interface ViewRecordInput {
   language?: string | null;
   stars?: number;
   html_url?: string | null;
+  source?: string;
 }
 
 const PAGE_SIZE = 50;
@@ -29,9 +31,10 @@ const MAX_ROWS = 500;
 
 export async function addViewRecord(input: ViewRecordInput): Promise<void> {
   const db = await getDb();
+  const source = input.source ?? "github";
   await db.execute(
-    `INSERT OR REPLACE INTO view_history (repo_id, full_name, owner, avatar_url, description, language, stars, html_url)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    `INSERT OR REPLACE INTO view_history (repo_id, full_name, owner, avatar_url, description, language, stars, html_url, source)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       input.repo_id,
       input.full_name,
@@ -41,6 +44,7 @@ export async function addViewRecord(input: ViewRecordInput): Promise<void> {
       input.language ?? null,
       input.stars ?? 0,
       input.html_url ?? null,
+      source,
     ]
   );
   await db.execute(

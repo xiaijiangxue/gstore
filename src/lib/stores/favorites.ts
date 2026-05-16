@@ -31,15 +31,16 @@ export async function toggleFavorite(
     language?: string;
     stars?: number;
     html_url?: string;
-  }
+  },
+  source?: string
 ): Promise<boolean> {
-  const existing = await isFavorite(repoId);
+  const existing = await isFavorite(repoId, source);
   if (existing) {
-    await removeFavorite(repoId);
+    await removeFavorite(repoId, source);
     notify();
     return false;
   } else {
-    await addFavorite({ repo_id: repoId, ...input });
+    await addFavorite({ repo_id: repoId, ...input, source });
     notify();
     return true;
   }

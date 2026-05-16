@@ -1,4 +1,4 @@
-import type { GitHubReleaseAsset } from "./github/types";
+import type { ReleaseAsset } from "./adapters/types";
 
 type Platform = "macos" | "windows" | "linux";
 
@@ -17,13 +17,13 @@ const PLATFORM_RULES: Record<Platform, PlatformMatchRules> = {
 };
 
 export function findAssetForPlatform(
-  assets: GitHubReleaseAsset[],
+  assets: ReleaseAsset[],
   platform: string
-): GitHubReleaseAsset | null {
+): ReleaseAsset | null {
   const rules = PLATFORM_RULES[platform as Platform];
   if (!rules) return null;
 
-  const name = (a: GitHubReleaseAsset) => a.name.toLowerCase();
+  const name = (a: ReleaseAsset) => a.name.toLowerCase();
 
   const byExtension = assets.filter((a) =>
     rules.extensions.some((ext) => name(a).endsWith(ext))

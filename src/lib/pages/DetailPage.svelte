@@ -1,19 +1,17 @@
 <script lang="ts">
-  import type { GitHubRepo, GitHubRelease } from "../github/types";
-  import { getRepo } from "../github/repo";
-  import { getReadme } from "../github/readme";
-  import { getReleases } from "../github/releases";
+  import type { Repo, Release } from "../adapters/types";
+  import { getAdapter } from "../adapters/index";
   import ReadmeViewer from "./ReadmeViewer.svelte";
   import ReleasesList from "./ReleasesList.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import { t } from "../i18n/index";
   import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
 
-  let { repo, onBack }: { repo: GitHubRepo; onBack: () => void } = $props();
+  let { repo, onBack }: { repo: Repo; onBack: () => void } = $props();
 
-  let detail = $state<GitHubRepo | null>(null);
+  let detail = $state<Repo | null>(null);
   let readme = $state<string | null>(null);
-  let releases = $state<GitHubRelease[]>([]);
+  let releases = $state<Release[]>([]);
   let loading = $state(true);
   let readmeLoading = $state(true);
   let releasesLoading = $state(true);
@@ -33,7 +31,9 @@
     releasesLoading = true;
     readmeError = false;
 
-    getRepo(repo.owner.login, repo.name)
+    const adapter = getAdapter(repo.source);
+
+    adapter.getRepo(repo.owner.login, repo.name)
       .then((r) => {
         detail = r;
         loading = false;
@@ -45,7 +45,7 @@
         return undefined;
       })
       .then((branch) => {
-        return getReadme(repo.owner.login, repo.name, branch);
+        return adapter.getReadme(repo.owner.login, repo.name, branch);
       })
       .then((r) => {
         readme = r;
@@ -56,7 +56,7 @@
         readmeLoading = false;
       });
 
-    getReleases(repo.owner.login, repo.name)
+    adapter.getReleases(repo.owner.login, repo.name)
       .then((r) => {
         releases = r;
         releasesLoading = false;
@@ -83,9 +83,9 @@
       avatar_url: repo.owner.avatar_url,
       description: repo.description,
       language: repo.language,
-      stars: repo.stargazers_count,
+      stars: detail?.stars ?? repo.stars,
       html_url: repo.html_url,
-    });
+    }, repo.source);
   }
 
   function formatNumber(value: number): string {
@@ -136,11 +136,11 @@
   {:else if detail}
     <div class="flex-shrink-0 px-4 py-3 border-b border-gray-200 dark:border-gray-800">
       <div class="flex flex-wrap items-center gap-3 text-xs">
-        <span class="text-gray-900 dark:text-gray-100 font-medium">{formatNumber(detail.stargazers_count)}</span>
+        <span class="text-gray-900 dark:text-gray-100 font-medium">{formatNumber(detail.stars)}</span>
         <span class="text-gray-500">{t("detail.stars")}</span>
-        <span class="text-gray-900 dark:text-gray-100 font-medium">{formatNumber(detail.forks_count)}</span>
+        <span class="text-gray-900 dark:text-gray-100 font-medium">{formatNumber(detail.forks)}</span>
         <span class="text-gray-500">{t("detail.forks")}</span>
-        <span class="text-gray-900 dark:text-gray-100 font-medium">{detail.open_issues_count}</span>
+        <span class="text-gray-900 dark:text-gray-100 font-medium">{detail.open_issues}</span>
         <span class="text-gray-500">{t("detail.issues")}</span>
         {#if detail.language}
           <span class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">{detail.language}</span>
@@ -162,7 +162,7 @@
           target="_blank"
           class="hover:text-blue-400 transition-colors"
         >
-          {t("detail.viewOnGitHub")}
+          {t("detail.viewOn", { source: repo.source === "gitlab" ? "GitLab" : repo.source === "gitee" ? "Gitee" : "GitHub" })}
         </a>
         <span>{t("detail.updated")} {timeAgo(detail.updated_at)}</span>
       </div>

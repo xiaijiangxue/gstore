@@ -1,5 +1,5 @@
 import { Store } from "@tauri-apps/plugin-store";
-import { getReleases } from "./github/releases";
+import { getAdapter } from "./adapters/index";
 import { loadFavorites } from "./stores/favorites";
 
 let store: Store | null = null;
@@ -11,7 +11,7 @@ async function getStore(): Promise<Store> {
   return store;
 }
 
-type CheckedMap = Record<number, string>;
+type CheckedMap = Record<string, string>;
 
 async function getChecked(): Promise<CheckedMap> {
   const s = await getStore();
@@ -39,21 +39,24 @@ export async function checkForUpdates(): Promise<string[]> {
     while (index < favorites.length) {
       const fav = favorites[index++];
       try {
-        const releases = await getReleases(
+        const source = fav.source || "github";
+        const repoName = fav.full_name.split("/")[1] || fav.full_name;
+        const releases = await getAdapter(source as any).getReleases(
           fav.owner,
-          fav.full_name.split("/")[1] || fav.full_name,
-          1
+          repoName
         );
         if (releases.length === 0) continue;
 
         const latest = releases[0];
-        const lastChecked = checked[fav.repo_id];
+        const key = `${source}:${fav.repo_id}`;
+        // backward compat: keys without ":" prefix are treated as github
+        const lastChecked = checked[key] ?? (source === "github" ? checked[String(fav.repo_id)] : undefined);
 
         if (lastChecked && latest.tag_name !== lastChecked) {
           newReleases.push(`${fav.full_name}: ${latest.tag_name}`);
         }
 
-        checked[fav.repo_id] = latest.tag_name;
+        checked[key] = latest.tag_name;
       } catch {
         continue;
       }

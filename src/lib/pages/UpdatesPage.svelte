@@ -5,7 +5,7 @@
   import { downloadAsset } from "../downloads";
   import { getPlatform, type Platform } from "../platform";
   import { findAssetForPlatform } from "../releases";
-  import { getReleases } from "../github/releases";
+  import { getAdapter } from "../adapters/index";
   import { t } from "../i18n/index";
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
@@ -153,7 +153,8 @@
   async function handleDownload(entry: InboxEntry) {
     try {
       const [owner, repo] = entry.repo_full_name.split("/");
-      const releases = await getReleases(owner, repo);
+      const source = entry.source || "github";
+      const releases = await getAdapter(source as any).getReleases(owner, repo);
       if (releases.length === 0) {
         (window as any).showToast?.(t("updates.noReleases"), "info");
         return;

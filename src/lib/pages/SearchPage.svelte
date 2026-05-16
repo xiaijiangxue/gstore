@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { GitHubRepo } from "../github/types";
-  import { searchRepositories } from "../github/search";
-  import type { SearchFilters } from "../github/search";
   import { addViewRecord, searchViewHistory } from "../db/view_history";
   import type { ViewRecord } from "../db/view_history";
+  import { getAdapter, type Source } from "../adapters/index";
+  import type { Repo, SearchFilters, SearchResults } from "../adapters/types";
   import SearchResultCard from "./SearchResultCard.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import ErrorState from "./ErrorState.svelte";
@@ -13,14 +12,15 @@
   import { setBackHandler } from "../stores/navigation";
   import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
 
+  let activeSource = $state<Source>("github");
   let query = $state("");
-  let results = $state<GitHubRepo[]>([]);
+  let results = $state<Repo[]>([]);
   let loading = $state(false);
   let loadingMore = $state(false);
   let errorType = $state<"rateLimit" | "network" | "loadMore" | null>(null);
   let page = $state(1);
   let hasMore = $state(true);
-  let selectedRepo = $state<GitHubRepo | null>(null);
+  let selectedRepo = $state<Repo | null>(null);
   let favoriteIds = $state<Set<number>>(new Set());
   let filterLang = $state("");
   let filterSort = $state<SearchFilters["sort"]>("");
@@ -47,12 +47,22 @@
 
   function buildFilters(): SearchFilters {
     const filters: SearchFilters = {};
-    if (filterLang) filters.language = filterLang;
+    if (activeSource === "github" && filterLang) filters.language = filterLang;
     if (filterSort) {
       filters.sort = filterSort;
       filters.order = "desc";
     }
     return filters;
+  }
+
+  function switchSource(source: Source) {
+    if (source === activeSource) return;
+    activeSource = source;
+    results = [];
+    page = 1;
+    hasMore = true;
+    selectedRepo = null;
+    errorType = null;
   }
 
   async function handleSearch() {
@@ -67,13 +77,18 @@
     selectedRepo = null;
 
     try {
-      const result = await searchRepositories(q, 1, buildFilters());
+      const result = await getAdapter(activeSource).search(q, 1, buildFilters());
       if (requestId !== searchRequestId) return;
       results = result.items;
       hasMore = result.items.length === 30;
     } catch (e: any) {
       if (requestId !== searchRequestId) return;
-      errorType = e.isRateLimit ? "rateLimit" : "network";
+      console.error(`Search error [${activeSource}]:`, e.message || e);
+      if (e.name === "SourceError" || e.isRateLimit) {
+        errorType = e.isRateLimit ? "rateLimit" : "network";
+      } else {
+        errorType = "network";
+      }
     } finally {
       if (requestId === searchRequestId) loading = false;
     }
@@ -90,7 +105,7 @@
     const requestId = ++loadMoreRequestId;
     loadingMore = true;
     try {
-      const result = await searchRepositories(query.trim(), page + 1, buildFilters());
+      const result = await getAdapter(activeSource).search(query.trim(), page + 1, buildFilters());
       if (requestId !== loadMoreRequestId) return;
       results = [...results, ...result.items];
       page++;
@@ -103,16 +118,16 @@
     }
   }
 
-  async function toggleFavorite(repo: GitHubRepo) {
+  async function toggleFavorite(repo: Repo) {
     const isNowFav = await toggleFavoriteStore(repo.id, {
       full_name: repo.full_name,
       owner: repo.owner.login,
       avatar_url: repo.owner.avatar_url,
-      description: repo.description,
-      language: repo.language,
-      stars: repo.stargazers_count,
+      description: repo.description ?? undefined,
+      language: repo.language ?? undefined,
+      stars: repo.stars,
       html_url: repo.html_url,
-    });
+    }, activeSource);
     const next = new Set(favoriteIds);
     if (isNowFav) {
       next.add(repo.id);
@@ -122,7 +137,7 @@
     favoriteIds = next;
   }
 
-  function selectRepo(repo: GitHubRepo) {
+  function selectRepo(repo: Repo) {
     void addViewRecord({
       repo_id: repo.id,
       full_name: repo.full_name,
@@ -130,8 +145,9 @@
       avatar_url: repo.owner.avatar_url,
       description: repo.description,
       language: repo.language,
-      stars: repo.stargazers_count,
+      stars: repo.stars,
       html_url: repo.html_url,
+      source: activeSource,
     }).catch((e) => console.error("addViewRecord failed:", e));
     selectedRepo = repo;
     setBackHandler(backToList);
@@ -155,15 +171,15 @@
       },
       description: record.description,
       html_url: record.html_url || `https://github.com/${record.full_name}`,
-      homepage: null,
       language: record.language,
-      stargazers_count: record.stars,
-      forks_count: 0,
-      open_issues_count: 0,
+      stars: record.stars,
+      forks: 0,
+      open_issues: 0,
       topics: [],
       license: null,
       updated_at: "",
-    } as GitHubRepo;
+      source: activeSource,
+    } as Repo;
     void addViewRecord({
       repo_id: record.repo_id,
       full_name: record.full_name,
@@ -173,6 +189,7 @@
       language: record.language,
       stars: record.stars,
       html_url: record.html_url,
+      source: activeSource,
     }).catch((e) => console.error("addViewRecord failed:", e));
     setBackHandler(backToList);
   }
@@ -264,6 +281,52 @@
     </div>
   {:else}
     <div class="flex-1 flex flex-col p-4 overflow-y-auto">
+      <!-- Source selector -->
+      <div class="flex gap-1 mb-3">
+        <button
+          onclick={() => switchSource("github")}
+          class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors"
+          class:bg-blue-600={activeSource === "github"}
+          class:text-white={activeSource === "github"}
+          class:bg-gray-200={activeSource !== "github"}
+          class:dark:bg-gray-700={activeSource !== "github"}
+          class:text-gray-700={activeSource !== "github"}
+          class:dark:text-gray-300={activeSource !== "github"}
+          class:hover:bg-gray-300={activeSource !== "github"}
+          class:dark:hover:bg-gray-600={activeSource !== "github"}
+        >
+          GitHub
+        </button>
+        <button
+          onclick={() => switchSource("gitlab")}
+          class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors"
+          class:bg-blue-600={activeSource === "gitlab"}
+          class:text-white={activeSource === "gitlab"}
+          class:bg-gray-200={activeSource !== "gitlab"}
+          class:dark:bg-gray-700={activeSource !== "gitlab"}
+          class:text-gray-700={activeSource !== "gitlab"}
+          class:dark:text-gray-300={activeSource !== "gitlab"}
+          class:hover:bg-gray-300={activeSource !== "gitlab"}
+          class:dark:hover:bg-gray-600={activeSource !== "gitlab"}
+        >
+          GitLab
+        </button>
+        <button
+          onclick={() => switchSource("gitee")}
+          class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors"
+          class:bg-blue-600={activeSource === "gitee"}
+          class:text-white={activeSource === "gitee"}
+          class:bg-gray-200={activeSource !== "gitee"}
+          class:dark:bg-gray-700={activeSource !== "gitee"}
+          class:text-gray-700={activeSource !== "gitee"}
+          class:dark:text-gray-300={activeSource !== "gitee"}
+          class:hover:bg-gray-300={activeSource !== "gitee"}
+          class:dark:hover:bg-gray-600={activeSource !== "gitee"}
+        >
+          Gitee
+        </button>
+      </div>
+
       <div class="relative mb-4">
         <input
           type="text"

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { GitHubRelease } from "../github/types";
+  import type { Release, ReleaseAsset } from "../adapters/types";
   import type { DownloadState } from "../stores/downloads";
   import { downloadAsset } from "../downloads";
   import { getDownloads, subscribe } from "../stores/downloads";
@@ -16,7 +16,7 @@
     repoId,
     repoFullName,
   }: {
-    releases: GitHubRelease[];
+    releases: Release[];
     repoId: number;
     repoFullName: string;
   } = $props();
@@ -29,7 +29,7 @@
   let popupAbove = $state(true);
 
   // Full body overlay state
-  let detailRelease = $state<GitHubRelease | null>(null);
+  let detailRelease = $state<Release | null>(null);
 
   function onReleaseHover(releaseId: number, el: HTMLElement) {
     hoveredReleaseId = releaseId;
@@ -41,7 +41,7 @@
     hoveredReleaseId = null;
   }
 
-  function openDetail(release: GitHubRelease) {
+  function openDetail(release: Release) {
     hoveredReleaseId = null;
     detailRelease = release;
   }

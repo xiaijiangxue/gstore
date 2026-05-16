@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ViewRecord } from "../db/view_history";
   import { getViewHistory, clearViewHistory, addViewRecord } from "../db/view_history";
-  import type { GitHubRepo } from "../github/types";
+  import type { Repo } from "../adapters/types";
   import SearchResultCard from "./SearchResultCard.svelte";
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
@@ -16,7 +16,8 @@
   let loadingMore = $state(false);
   let page = $state(1);
   let hasMore = $state(true);
-  let selectedRepo = $state<GitHubRepo | null>(null);
+  let { refreshKey = 0 }: { refreshKey?: number } = $props();
+  let selectedRepo = $state<Repo | null>(null);
 
   async function loadHistory(p: number) {
     const items = await getViewHistory(p);
@@ -61,6 +62,7 @@
   }
 
   $effect(() => {
+    refreshKey; // re-run when parent triggers a refresh
     loading = true;
     page = 1;
     refreshHistory(1)
@@ -82,8 +84,10 @@
       language: record.language,
       stars: record.stars,
       html_url: record.html_url,
+      source: record.source || "github",
     }).catch((e) => console.error("addViewRecord failed:", e));
     setBackHandler(backToList);
+    const source = record.source || "github";
     selectedRepo = {
       id: record.repo_id,
       full_name: record.full_name,
@@ -95,27 +99,29 @@
       },
       description: record.description,
       html_url: record.html_url || `https://github.com/${record.full_name}`,
-      homepage: null,
       language: record.language,
-      stargazers_count: record.stars,
-      forks_count: 0,
-      open_issues_count: 0,
+      stars: record.stars,
+      forks: 0,
+      open_issues: 0,
       topics: [],
       license: null,
       updated_at: record.viewed_at,
-    } as GitHubRepo;
+      source,
+    } as Repo;
   }
 
   function backToList() {
     selectedRepo = null;
     setBackHandler(null);
+    page = 1;
+    void refreshHistory(1);
   }
 
-  async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string }) {
+  async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string; source?: string }) {
     const isNowFav = await toggleFavorite(repo.id, {
       full_name: repo.full_name,
       owner: repo.owner,
-    });
+    }, repo.source || "github");
     favMap = { ...favMap, [repo.id]: isNowFav };
   }
 
@@ -129,7 +135,7 @@
 <div class="h-full">
   {#if selectedRepo}
     <div class="h-full min-h-0">
-      <DetailPage repo={selectedRepo} onBack={backToList} />
+      <DetailPage repo={selectedRepo as any} onBack={backToList} />
     </div>
   {:else}
     <div class="p-4 h-full flex flex-col overflow-y-auto">
@@ -164,17 +170,17 @@
                 },
                 description: record.description,
                 html_url: record.html_url || `https://github.com/${record.full_name}`,
-                homepage: null,
                 language: record.language,
-                stargazers_count: record.stars,
-                forks_count: 0,
-                open_issues_count: 0,
+                stars: record.stars,
+                forks: 0,
+                open_issues: 0,
                 topics: [],
                 license: null,
                 updated_at: record.viewed_at,
+                source: record.source || "github",
               } as any}
               isFavorite={favMap[record.repo_id] ?? false}
-              onToggleFavorite={() => handleToggleFavorite({ id: record.repo_id, full_name: record.full_name, owner: record.owner })}
+              onToggleFavorite={() => handleToggleFavorite({ id: record.repo_id, full_name: record.full_name, owner: record.owner, source: record.source })}
               onSelect={() => openDetail(record)}
             />
           {/each}

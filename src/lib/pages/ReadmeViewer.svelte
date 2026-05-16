@@ -19,7 +19,7 @@
   let { content, repoName }: { content: string; repoName: string } = $props();
 
   const md = new MarkdownIt({
-    html: true,
+    html: false,
     linkify: true,
     breaks: true,
     highlight: (code: string, lang: string) => {
