@@ -7,7 +7,8 @@
   import { findAssetForPlatform } from "../releases";
   import DownloadProgress from "./DownloadProgress.svelte";
   import MarkdownIt from "markdown-it";
-  import { t, getLocale } from "../i18n/index.svelte";
+  import { t, getLocale, localeStore } from "../i18n/index";
+let __locale = $localeStore;
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -88,6 +89,7 @@
   function renderBody(body: string): string {
     return md.render(body);
   }
+let _localeTrigger = $localeStore;
 </script>
 
 <div class="p-4 space-y-3">

@@ -7,7 +7,7 @@
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import DetailPage from "./DetailPage.svelte";
-  import { t } from "../i18n/index.svelte";
+  import { t, localeStore } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
   import { checkForUpdates } from "../updateChecker";
 
@@ -62,6 +62,7 @@
       favorites = favorites.filter((f) => f.repo_id !== repo.id);
     }
   }
+let _localeTrigger = $localeStore;
 </script>
 
 <div class="h-full">

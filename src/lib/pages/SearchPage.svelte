@@ -8,7 +8,7 @@
   import ErrorState from "./ErrorState.svelte";
   import EmptyState from "./EmptyState.svelte";
   import DetailPage from "./DetailPage.svelte";
-  import { t } from "../i18n/index.svelte";
+  import { t, localeStore } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
 
   let query = $state("");
@@ -115,6 +115,7 @@
   $effect(() => {
     loadFavorites();
   });
+let _localeTrigger = $localeStore;
 </script>
 
 <div class="h-full flex">

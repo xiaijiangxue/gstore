@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { DownloadState } from "../stores/downloads";
   import { cancelAssetDownload } from "../downloads";
-  import { t } from "../i18n/index.svelte";
+  import { t, localeStore } from "../i18n/index";
 
   let { state }: { state: DownloadState } = $props();
 
   let percent = $derived(
     state.total > 0 ? Math.round((state.progress / state.total) * 100) : 0
   );
+let _localeTrigger = $localeStore;
 </script>
 
 <div class="flex items-center gap-2 text-xs flex-1">

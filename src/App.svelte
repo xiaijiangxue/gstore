@@ -8,9 +8,10 @@
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
-  import { getLocale } from "./lib/i18n/index.svelte";
-  import { t } from "./lib/i18n/index.svelte";
+  import { getLocale, localeStore } from "./lib/i18n/index";
+  
   import { goBack, setBackHandler } from "./lib/stores/navigation";
+let __locale = $localeStore;
   import { checkForUpdates } from "./lib/updateChecker";
 
   let activeTab = $state<"search" | "favorites" | "history" | "trending" | "downloads" | "settings">("search");
@@ -99,6 +100,11 @@
 
   // Expose showToast globally for child components
   (window as any).showToast = showToast;
+let _localeTrigger = $localeStore;
+  let _localeTick = $state(0);
+  $effect(() => {
+    return unsub;
+  });
 </script>
 
 <div class="flex h-screen overflow-hidden bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">

@@ -1,21 +1,17 @@
+import { writable, get } from "svelte/store";
 import en from "./en";
 import zhCN from "./zh-CN";
 import { getSetting, setSetting } from "../stores/settings";
 
-const dictionaries: Record<string, typeof en> = {
-  en,
-  "zh-CN": zhCN,
-};
+const dictionaries: Record<string, typeof en> = { en, "zh-CN": zhCN };
 
-let locale = $state("en");
+/** Svelte store for reactive locale. Use $localeStore in .svelte files for auto-subscription. */
+export const localeStore = writable("en");
 
-function getDict() {
-  return dictionaries[locale] || dictionaries["en"];
-}
-
-export function t(key: string, params?: Record<string, string | number>): string {
+function lookup(locale: string, key: string, params?: Record<string, string | number>): string {
+  const dict = dictionaries[locale] || dictionaries["en"];
   const parts = key.split(".");
-  let current: unknown = getDict();
+  let current: unknown = dict;
   for (const part of parts) {
     if (current == null || typeof current !== "object") {
       return `??${key}??`;
@@ -33,13 +29,17 @@ export function t(key: string, params?: Record<string, string | number>): string
   return current;
 }
 
+export function t(key: string, params?: Record<string, string | number>): string {
+  return lookup(get(localeStore), key, params);
+}
+
 export function getLocale(): string {
-  return locale;
+  return get(localeStore);
 }
 
 export async function setLocale(localeCode: string) {
   if (dictionaries[localeCode]) {
-    locale = localeCode;
+    localeStore.set(localeCode);
     await setSetting("i18n:language", localeCode);
   }
 }
@@ -47,6 +47,6 @@ export async function setLocale(localeCode: string) {
 export async function initLocale() {
   const saved = await getSetting("i18n:language");
   if (saved && dictionaries[saved]) {
-    locale = saved;
+    localeStore.set(saved);
   }
 }

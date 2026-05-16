@@ -52,6 +52,12 @@ pub fn run() {
             );",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "noop: reconcile previously applied v2",
+            sql: "SELECT 1",
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

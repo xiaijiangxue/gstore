@@ -6,7 +6,7 @@
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import ErrorState from "./ErrorState.svelte";
   import DetailPage from "./DetailPage.svelte";
-  import { t } from "../i18n/index.svelte";
+  import { t, localeStore } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
 
   let results = $state<GitHubRepo[]>([]);
@@ -76,6 +76,7 @@
     loadFavorites();
     fetchTrending();
   });
+let _localeTrigger = $localeStore;
 </script>
 
 <div class="h-full flex">

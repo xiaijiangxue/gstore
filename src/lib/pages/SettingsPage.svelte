@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getSetting, setSetting } from "../stores/settings";
-  import { t, setLocale, getLocale, initLocale } from "../i18n/index.svelte";
+  import { t, setLocale, getLocale, initLocale, localeStore } from "../i18n/index";
+let __locale = $localeStore;
 
   let token = $state("");
   let downloadDir = $state("");
@@ -63,6 +64,7 @@
     if (saveTimeout) clearTimeout(saveTimeout);
     saveTimeout = setTimeout(() => { saved = false; }, 2000);
   }
+let _localeTrigger = $localeStore;
 </script>
 
 <div class="p-6 h-full overflow-y-auto">

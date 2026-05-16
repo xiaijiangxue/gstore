@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade, fly } from "svelte/transition";
-  import { t } from "../i18n/index.svelte";
+  import { t, localeStore } from "../i18n/index";
 
   let { message, type, onDismiss }: { message: string; type?: "success" | "error" | "info"; onDismiss: () => void } = $props();
 
@@ -9,6 +9,7 @@
     error: "bg-red-800 border-red-600",
     info: "bg-blue-800 border-blue-600",
   };
+let _localeTrigger = $localeStore;
 </script>
 
 {#key message}
