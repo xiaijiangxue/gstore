@@ -3,7 +3,8 @@ import type { GitHubReadme } from "./types";
 
 export async function getReadme(
   owner: string,
-  repo: string
+  repo: string,
+  defaultBranch?: string
 ): Promise<string | null> {
   try {
     const data = await githubFetch<GitHubReadme>(
@@ -13,7 +14,7 @@ export async function getReadme(
       const decoded = new TextDecoder("utf-8").decode(
         Uint8Array.from(atob(data.content), (c) => c.charCodeAt(0))
       );
-      return rewriteReadmeUrls(decoded, owner, repo);
+      return rewriteReadmeUrls(decoded, owner, repo, defaultBranch);
     }
     return data.content;
   } catch {
@@ -24,10 +25,11 @@ export async function getReadme(
 function rewriteReadmeUrls(
   content: string,
   owner: string,
-  repo: string
+  repo: string,
+  defaultBranch?: string
 ): string {
-  const defaultBranch = "HEAD";
-  const rawBase = `https://raw.githubusercontent.com/${owner}/${repo}/${defaultBranch}`;
+  const branch = defaultBranch || "HEAD";
+  const rawBase = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}`;
   const githubBase = `https://github.com/${owner}/${repo}`;
 
   // Rewrite relative image/asset URLs in markdown
@@ -46,7 +48,7 @@ function rewriteReadmeUrls(
       ) {
         return match;
       }
-      return `[${text}](${githubBase}/blob/${defaultBranch}/${cleanPath})`;
+      return `[${text}](${githubBase}/blob/${branch}/${cleanPath})`;
     }
   );
 }

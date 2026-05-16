@@ -17,6 +17,7 @@ export interface GitHubRepo {
   topics: string[];
   license: { spdx_id: string } | null;
   updated_at: string;
+  default_branch?: string;
 }
 
 export interface GitHubRelease {

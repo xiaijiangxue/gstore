@@ -37,13 +37,16 @@
       .then((r) => {
         detail = r;
         loading = false;
+        return r.default_branch;
       })
       .catch(() => {
         detail = repo;
         loading = false;
-      });
-
-    getReadme(repo.owner.login, repo.name)
+        return undefined;
+      })
+      .then((branch) => {
+        return getReadme(repo.owner.login, repo.name, branch);
+      })
       .then((r) => {
         readme = r;
         readmeLoading = false;
