@@ -16,6 +16,7 @@
   import { getReleases } from "../github/releases";
   import { getStarredRepos } from "../github/starred";
   import { addFavorite } from "../db/favorites";
+  import { getSetting } from "../stores/settings";
 
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
@@ -122,6 +123,11 @@
   }
 
   async function handleImportStars() {
+    const existingToken = await getSetting("token");
+    if (!existingToken) {
+      (window as any).showToast?.(t("favorites.importStarsNoToken"), "info");
+      return;
+    }
     importingStars = true;
     importProgress = t("favorites.importStarsProgress", { page: 1 });
     let imported = 0;
@@ -158,7 +164,11 @@
       (window as any).showToast?.(msg, "success");
       await refreshFavorites();
     } catch (err: any) {
-      (window as any).showToast?.(t("favorites.importStarsError", { count: imported, error: err.message || err }), "error");
+      if (err.status === 401) {
+        (window as any).showToast?.(t("favorites.importStarsNoToken"), "error");
+      } else {
+        (window as any).showToast?.(t("favorites.importStarsError", { count: imported, error: err.message || err }), "error");
+      }
     } finally {
       importingStars = false;
       importProgress = "";
