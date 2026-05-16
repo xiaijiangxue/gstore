@@ -53,3 +53,9 @@ export async function clearViewHistory(): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM view_history");
 }
+
+export async function searchViewHistory(prefix: string): Promise<ViewRecord[]> {
+  const all = await getViewHistory();
+  const lower = prefix.toLowerCase();
+  return all.filter((r) => r.full_name.toLowerCase().includes(lower)).slice(0, 5);
+}

@@ -87,6 +87,14 @@
             e.preventDefault();
             switchTab("history");
             break;
+          case "5":
+            e.preventDefault();
+            switchTab("downloads");
+            break;
+          case "6":
+            e.preventDefault();
+            switchTab("trending");
+            break;
           case "k":
             e.preventDefault();
             const searchInput = document.querySelector<HTMLInputElement>("input[type='text']");

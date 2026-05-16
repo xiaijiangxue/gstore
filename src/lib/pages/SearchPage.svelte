@@ -2,7 +2,8 @@
   import type { GitHubRepo } from "../github/types";
   import { searchRepositories } from "../github/search";
   import type { SearchFilters } from "../github/search";
-  import { addViewRecord } from "../db/view_history";
+  import { addViewRecord, searchViewHistory } from "../db/view_history";
+  import type { ViewRecord } from "../db/view_history";
   import SearchResultCard from "./SearchResultCard.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import ErrorState from "./ErrorState.svelte";
@@ -26,6 +27,11 @@
   let showFilters = $state(false);
   let searchRequestId = 0;
   let loadMoreRequestId = 0;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let suggestions = $state<ViewRecord[]>([]);
+  let showSuggestions = $state(false);
+  let selectedSuggestionIndex = $state(-1);
+  let suggestionTimer: ReturnType<typeof setTimeout> | null = null;
 
   let errorMessage = $derived(
     errorType === "rateLimit" ? t("search.rateLimitError")
@@ -136,6 +142,71 @@
     setBackHandler(null);
   }
 
+  function selectSuggestion(record: ViewRecord) {
+    showSuggestions = false;
+    selectedRepo = {
+      id: record.repo_id,
+      full_name: record.full_name,
+      name: record.full_name.split("/")[1] || record.full_name,
+      owner: {
+        login: record.owner,
+        avatar_url: record.avatar_url || "",
+        html_url: `https://github.com/${record.owner}`,
+      },
+      description: record.description,
+      html_url: record.html_url || `https://github.com/${record.full_name}`,
+      homepage: null,
+      language: record.language,
+      stargazers_count: record.stars,
+      forks_count: 0,
+      open_issues_count: 0,
+      topics: [],
+      license: null,
+      updated_at: "",
+    } as GitHubRepo;
+    void addViewRecord({
+      repo_id: record.repo_id,
+      full_name: record.full_name,
+      owner: record.owner,
+      avatar_url: record.avatar_url,
+      description: record.description,
+      language: record.language,
+      stars: record.stars,
+      html_url: record.html_url,
+    }).catch((e) => console.error("addViewRecord failed:", e));
+    setBackHandler(backToList);
+  }
+
+  function handleSearchKeydown(e: KeyboardEvent) {
+    if (showSuggestions && suggestions.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        selectedSuggestionIndex = Math.min(selectedSuggestionIndex + 1, suggestions.length - 1);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        selectedSuggestionIndex = Math.max(selectedSuggestionIndex - 1, -1);
+        return;
+      }
+      if (e.key === "Enter" && selectedSuggestionIndex >= 0) {
+        e.preventDefault();
+        selectSuggestion(suggestions[selectedSuggestionIndex]);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        showSuggestions = false;
+        selectedSuggestionIndex = -1;
+        return;
+      }
+    }
+    if (e.key === "Enter") {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      handleSearch();
+    }
+  }
+
   $effect(() => {
     refreshFavorites().catch(() => {
       favoriteIds = new Set();
@@ -146,6 +217,43 @@
       });
     });
     return unsub;
+  });
+
+  // Debounced search: auto-search 300ms after user stops typing
+  $effect(() => {
+    const q = query;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    if (!q.trim()) return;
+    debounceTimer = setTimeout(() => {
+      handleSearch();
+    }, 300);
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+    };
+  });
+
+  // Search suggestions from view history: 150ms debounce
+  $effect(() => {
+    const q = query;
+    if (suggestionTimer) clearTimeout(suggestionTimer);
+    if (q.trim().length < 2) {
+      suggestions = [];
+      showSuggestions = false;
+      return;
+    }
+    suggestionTimer = setTimeout(() => {
+      searchViewHistory(q).then((results) => {
+        suggestions = results;
+        showSuggestions = results.length > 0;
+        selectedSuggestionIndex = -1;
+      }).catch(() => {
+        suggestions = [];
+        showSuggestions = false;
+      });
+    }, 150);
+    return () => {
+      if (suggestionTimer) clearTimeout(suggestionTimer);
+    };
   });
 </script>
 
@@ -161,7 +269,7 @@
           type="text"
           placeholder={t("search.placeholder")}
           bind:value={query}
-          onkeydown={(e) => e.key === "Enter" && handleSearch()}
+          onkeydown={handleSearchKeydown}
           class="w-full px-4 py-2.5 pl-10 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
         />
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-3 top-3.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -176,6 +284,25 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
           </svg>
         </button>
+
+        {#if showSuggestions}
+          <div class="absolute z-20 left-0 right-0 top-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg overflow-hidden" role="listbox" aria-label="Search suggestions">
+            {#each suggestions as record, i}
+              <button
+                role="option"
+                aria-selected={i === selectedSuggestionIndex}
+                onclick={() => selectSuggestion(record)}
+                onmouseenter={() => selectedSuggestionIndex = i}
+                class="w-full px-3 py-2 text-left text-sm transition-colors flex items-center gap-2 {i === selectedSuggestionIndex ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'}"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="truncate">{record.full_name}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
 
       {#if showFilters}

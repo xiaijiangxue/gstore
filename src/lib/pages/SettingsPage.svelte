@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getSetting, setSetting } from "../stores/settings";
   import { t, setLocale, getLocale } from "../i18n/index";
+  import { checkTokenHealth } from "../github/health";
 
   let token = $state("");
   let downloadDir = $state("");
@@ -10,6 +11,8 @@
   let currentLang = $state("en");
   let langOpen = $state(false);
   let langRef = $state<HTMLElement | null>(null);
+  let testing = $state(false);
+  let healthResult: { login: string | null; rateLimitRemaining: number; error?: string } | null = $state(null);
 
   $effect(() => {
     loading = true;
@@ -61,6 +64,21 @@
     if (saveTimeout) clearTimeout(saveTimeout);
     saveTimeout = setTimeout(() => { saved = false; }, 2000);
   }
+
+  async function testConnection() {
+    testing = true;
+    healthResult = null;
+    try {
+      const result = await checkTokenHealth(token || undefined);
+      healthResult = {
+        login: result.login,
+        rateLimitRemaining: result.rateLimitRemaining,
+        error: result.error,
+      };
+    } finally {
+      testing = false;
+    }
+  }
 </script>
 
 <div class="p-6 h-full overflow-y-auto">
@@ -90,6 +108,21 @@
             <span class="text-green-400">{t("settings.tokenConfigured")}</span>
           {/if}
         </p>
+        {#if !testing && healthResult}
+          {#if healthResult.login}
+            <p class="text-sm text-green-500 mt-2">{t("settings.connectionSuccess", { login: healthResult.login, remaining: healthResult.rateLimitRemaining })}</p>
+          {:else}
+            <p class="text-sm text-red-400 mt-2">{t("settings.connectionFailed", { error: healthResult.error || "Unknown error" })}</p>
+          {/if}
+        {/if}
+        <button
+          onclick={testConnection}
+          disabled={testing || !token}
+          class="mt-2 px-3.5 py-2 rounded-lg text-sm border transition-all {testing || !token ? 'bg-gray-200 dark:bg-gray-800/30 text-gray-400 dark:text-gray-600 border-gray-200 dark:border-gray-700 cursor-not-allowed' : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95'}"
+        >
+          {testing ? t("settings.testingConnection") : t("settings.testConnection")}
+        </button>
+        <p class="text-xs text-gray-400 mt-1">{t("settings.connectionNote")}</p>
       </div>
 
       <div>

@@ -11,7 +11,9 @@ import {
   failDownload,
   startDownload,
   cancelDownload,
+  getDownloads,
 } from "./stores/downloads";
+import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 
 let listenersReady = false;
 
@@ -26,6 +28,28 @@ async function ensureEventListeners() {
     await listen("download:cancelled", (event) => {
       const payload = event.payload as { asset_url: string };
       cancelDownload(payload.asset_url);
+    });
+    await listen("download:complete", async (event) => {
+      try {
+        const payload = event.payload as { asset_url: string; file_path: string };
+        const downloads = getDownloads();
+        const dl = downloads.get(payload.asset_url);
+        const fullName = dl?.repoFullName ?? "Unknown repo";
+        const assetName = dl?.assetName ?? payload.asset_url.split("/").pop() ?? "Unknown asset";
+        let granted = await isPermissionGranted();
+        if (!granted) {
+          const result = await requestPermission();
+          granted = result === "granted";
+        }
+        if (granted) {
+          sendNotification({
+            title: `Download complete: ${fullName}`,
+            body: `${assetName} has been downloaded.`,
+          });
+        }
+      } catch (err) {
+        console.warn("Failed to send download completion notification:", err);
+      }
     });
   } catch {
     // Outside Tauri (browser dev mode)

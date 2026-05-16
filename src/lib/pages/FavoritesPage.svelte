@@ -10,6 +10,10 @@
   import { setBackHandler } from "../stores/navigation";
   import { checkForUpdates } from "../updateChecker";
   import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite } from "../stores/favorites";
+  import { downloadAsset } from "../downloads";
+  import { getPlatform } from "../platform";
+  import { findAssetForPlatform } from "../releases";
+  import { getReleases } from "../github/releases";
 
   let favorites = $state<Favorite[]>([]);
   let loading = $state(true);
@@ -77,6 +81,42 @@
     setBackHandler(null);
   }
 
+  let downloadingRepos = $state<Set<number>>(new Set());
+
+  async function handleDownloadLatest(fav: Favorite) {
+    if (downloadingRepos.has(fav.repo_id)) return;
+    downloadingRepos.add(fav.repo_id);
+    try {
+      const platform = await getPlatform();
+      const [owner, repo] = fav.full_name.split("/");
+      const releases = await getReleases(owner, repo);
+      if (releases.length === 0) {
+        (window as any).showToast?.("No releases found", "info");
+        return;
+      }
+      const latestRelease = releases[0];
+      const asset = findAssetForPlatform(latestRelease.assets, platform);
+      if (!asset) {
+        (window as any).showToast?.("No asset available for your platform", "info");
+        return;
+      }
+      await downloadAsset(
+        asset.browser_download_url,
+        asset.name,
+        latestRelease.tag_name,
+        fav.repo_id,
+        fav.full_name
+      );
+      (window as any).showToast?.("Download started", "success");
+    } catch (err) {
+      console.error("Download failed:", err);
+      (window as any).showToast?.("Download failed", "error");
+    } finally {
+      downloadingRepos.delete(fav.repo_id);
+      downloadingRepos = new Set(downloadingRepos);
+    }
+  }
+
   async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string }) {
     const isNowFav = await toggleFavorite(repo.id, {
       full_name: repo.full_name,
@@ -129,31 +169,52 @@
       {:else}
         <div class="space-y-2">
           {#each favorites as fav (fav.repo_id)}
-            <SearchResultCard
-              repo={{
-                id: fav.repo_id,
-                full_name: fav.full_name,
-                name: fav.full_name.split("/")[1] || fav.full_name,
-                owner: {
-                  login: fav.owner,
-                  avatar_url: fav.avatar_url || "",
-                  html_url: `https://github.com/${fav.owner}`,
-                },
-                description: fav.description,
-                html_url: fav.html_url || `https://github.com/${fav.full_name}`,
-                homepage: null,
-                language: fav.language,
-                stargazers_count: fav.stars,
-                forks_count: 0,
-                open_issues_count: 0,
-                topics: [],
-                license: null,
-                updated_at: fav.added_at,
-              } as any}
-              isFavorite={true}
-              onToggleFavorite={() => handleToggleFavorite({ id: fav.repo_id, full_name: fav.full_name, owner: fav.owner })}
-              onSelect={() => openDetail(fav)}
-            />
+            <div class="relative">
+              <SearchResultCard
+                repo={{
+                  id: fav.repo_id,
+                  full_name: fav.full_name,
+                  name: fav.full_name.split("/")[1] || fav.full_name,
+                  owner: {
+                    login: fav.owner,
+                    avatar_url: fav.avatar_url || "",
+                    html_url: `https://github.com/${fav.owner}`,
+                  },
+                  description: fav.description,
+                  html_url: fav.html_url || `https://github.com/${fav.full_name}`,
+                  homepage: null,
+                  language: fav.language,
+                  stargazers_count: fav.stars,
+                  forks_count: 0,
+                  open_issues_count: 0,
+                  topics: [],
+                  license: null,
+                  updated_at: fav.added_at,
+                } as any}
+                isFavorite={true}
+                onToggleFavorite={() => handleToggleFavorite({ id: fav.repo_id, full_name: fav.full_name, owner: fav.owner })}
+                onSelect={() => openDetail(fav)}
+              />
+              <button
+                onclick={() => handleDownloadLatest(fav)}
+                disabled={downloadingRepos.has(fav.repo_id)}
+                class="absolute top-2 right-2 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-white/90 dark:bg-gray-800/90 shadow hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Download latest release"
+              >
+                {#if downloadingRepos.has(fav.repo_id)}
+                  <svg class="w-4 h-4 animate-spin text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                {:else}
+                  <svg class="w-4 h-4 text-gray-600 dark:text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                {/if}
+              </button>
+            </div>
           {/each}
         </div>
       {/if}
