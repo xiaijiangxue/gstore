@@ -8,13 +8,19 @@
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
-  import { getLocale, localeStore } from "./lib/i18n/index";
-  
+  import { getLocale } from "./lib/i18n/index";
+  import { subscribe } from "./lib/i18n/index";
+
   import { goBack, setBackHandler } from "./lib/stores/navigation";
-let __locale = $localeStore;
   import { checkForUpdates } from "./lib/updateChecker";
 
   let activeTab = $state<"search" | "favorites" | "history" | "trending" | "downloads" | "settings">("search");
+  let localeTick = $state(0);
+
+  $effect(() => {
+    const unsub = subscribe(() => localeTick++);
+    return unsub;
+  });
 
   interface ToastMsg {
     id: number;
@@ -100,14 +106,10 @@ let __locale = $localeStore;
 
   // Expose showToast globally for child components
   (window as any).showToast = showToast;
-let _localeTrigger = $localeStore;
-  let _localeTick = $state(0);
-  $effect(() => {
-    return unsub;
-  });
 </script>
 
 <div class="flex h-screen overflow-hidden bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
+{#key localeTick}
   <Sidebar {activeTab} onTabChange={(t) => (activeTab = t)} />
 
   <main class="flex-1 overflow-hidden">
@@ -132,6 +134,7 @@ let _localeTrigger = $localeStore;
       <SettingsPage />
     </div>
   </main>
+{/key}
 </div>
 
 {#each toastQueue as toast (toast.id)}

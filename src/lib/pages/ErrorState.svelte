@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { t, localeStore } from "../i18n/index";
+  import { t } from "../i18n/index";
 
   let { message, onRetry }: { message: string; onRetry?: () => void } = $props();
-let _localeTrigger = $localeStore;
 </script>
 
 <div class="flex flex-col items-center justify-center py-12 text-gray-400">

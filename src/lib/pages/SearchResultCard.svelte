@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GitHubRepo } from "../github/types";
-  import { t, localeStore } from "../i18n/index";
+  import { t } from "../i18n/index";
 
   let {
     repo,
@@ -35,7 +35,6 @@
     HTML: "bg-orange-400",
     CSS: "bg-blue-400",
   };
-let _localeTrigger = $localeStore;
 </script>
 
 <button

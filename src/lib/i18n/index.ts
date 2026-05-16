@@ -1,45 +1,46 @@
-import { writable, get } from "svelte/store";
 import en from "./en";
 import zhCN from "./zh-CN";
 import { getSetting, setSetting } from "../stores/settings";
 
 const dictionaries: Record<string, typeof en> = { en, "zh-CN": zhCN };
 
-/** Svelte store for reactive locale. Use $localeStore in .svelte files for auto-subscription. */
-export const localeStore = writable("en");
+let _locale: string = "en";
+const _listeners = new Set<() => void>();
 
-function lookup(locale: string, key: string, params?: Record<string, string | number>): string {
-  const dict = dictionaries[locale] || dictionaries["en"];
-  const parts = key.split(".");
-  let current: unknown = dict;
-  for (const part of parts) {
-    if (current == null || typeof current !== "object") {
-      return `??${key}??`;
-    }
-    current = (current as Record<string, unknown>)[part];
-  }
-  if (typeof current !== "string") {
-    return `??${key}??`;
-  }
-  if (params) {
-    return current.replace(/\{(\w+)\}/g, (_, k: string) =>
-      String(params[k] ?? `{${k}}`)
-    );
-  }
-  return current;
+export function subscribe(fn: () => void): () => void {
+  _listeners.add(fn);
+  return () => _listeners.delete(fn);
+}
+
+function notify() {
+  _listeners.forEach((fn) => fn());
 }
 
 export function t(key: string, params?: Record<string, string | number>): string {
-  return lookup(get(localeStore), key, params);
+  const dict = dictionaries[_locale] || dictionaries["en"];
+  const parts = key.split(".");
+  let cur: unknown = dict;
+  for (const part of parts) {
+    if (cur == null || typeof cur !== "object") return `??${key}??`;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  if (typeof cur !== "string") return `??${key}??`;
+  if (params) {
+    return cur.replace(/\{(\w+)\}/g, (_, k: string) =>
+      String(params[k] ?? `{${k}}`)
+    );
+  }
+  return cur;
 }
 
 export function getLocale(): string {
-  return get(localeStore);
+  return _locale;
 }
 
 export async function setLocale(localeCode: string) {
   if (dictionaries[localeCode]) {
-    localeStore.set(localeCode);
+    _locale = localeCode;
+    notify();
     await setSetting("i18n:language", localeCode);
   }
 }
@@ -47,6 +48,7 @@ export async function setLocale(localeCode: string) {
 export async function initLocale() {
   const saved = await getSetting("i18n:language");
   if (saved && dictionaries[saved]) {
-    localeStore.set(saved);
+    _locale = saved;
+    notify();
   }
 }

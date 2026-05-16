@@ -2,8 +2,7 @@
   import { getDownloadHistory } from "../db/downloads";
   import type { DownloadRecord } from "../db/downloads";
   import EmptyState from "./EmptyState.svelte";
-  import { t, getLocale, localeStore } from "../i18n/index";
-let __locale = $localeStore;
+  import { t, getLocale } from "../i18n/index";
 
   let records = $state<DownloadRecord[]>([]);
   let loading = $state(true);
@@ -30,7 +29,6 @@ let __locale = $localeStore;
     // No direct file size access from SQLite, show path info instead
     return path;
   }
-let _localeTrigger = $localeStore;
 </script>
 
 <div class="p-4 h-full flex flex-col overflow-y-auto">

@@ -34,30 +34,6 @@ pub fn run() {
             );",
             kind: MigrationKind::Up,
         },
-        Migration {
-            version: 2,
-            description: "create view_history table",
-            sql: "CREATE TABLE IF NOT EXISTS view_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                repo_id INTEGER NOT NULL,
-                full_name TEXT NOT NULL,
-                owner TEXT NOT NULL,
-                avatar_url TEXT,
-                description TEXT,
-                language TEXT,
-                stars INTEGER DEFAULT 0,
-                html_url TEXT,
-                viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
-                UNIQUE(repo_id)
-            );",
-            kind: MigrationKind::Up,
-        },
-        Migration {
-            version: 3,
-            description: "noop: reconcile previously applied v2",
-            sql: "SELECT 1",
-            kind: MigrationKind::Up,
-        },
     ];
 
     tauri::Builder::default()
