@@ -129,7 +129,7 @@
     let page = 1;
     try {
       while (true) {
-        importProgress = `Importing page ${page}...`;
+        importProgress = t("favorites.importStarsProgress", { page });
         const repos = await getStarredRepos(page);
         if (repos.length === 0) break;
         for (const repo of repos) {
@@ -152,10 +152,13 @@
         if (repos.length < 100) break;
         page++;
       }
-      (window as any).showToast?.(`Imported ${imported} projects${skipped > 0 ? `, ${skipped} already existed` : ""}`, "success");
+      const msg = skipped > 0
+        ? t("favorites.importStarsDoneWithSkipped", { imported, skipped })
+        : t("favorites.importStarsDone", { count: imported });
+      (window as any).showToast?.(msg, "success");
       await refreshFavorites();
     } catch (err: any) {
-      (window as any).showToast?.(`Import stopped: imported ${imported} projects, error: ${err.message || err}`, "error");
+      (window as any).showToast?.(t("favorites.importStarsError", { count: imported, error: err.message || err }), "error");
     } finally {
       importingStars = false;
       importProgress = "";
@@ -189,7 +192,7 @@
               disabled={importingStars}
               class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
             >
-              {importingStars ? importProgress : "Import GitHub Stars"}
+              {importingStars ? importProgress : t("favorites.importStars")}
             </button>
             <button
               onclick={async () => {

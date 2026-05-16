@@ -67,13 +67,13 @@
       const [owner, repo] = entry.repo_full_name.split("/");
       const releases = await getReleases(owner, repo);
       if (releases.length === 0) {
-        (window as any).showToast?.("No releases found", "info");
+        (window as any).showToast?.(t("updates.noReleases"), "info");
         return;
       }
       const release = releases.find((r) => r.tag_name === entry.tag_name) || releases[0];
       const asset = findAssetForPlatform(release.assets, currentPlatform);
       if (!asset) {
-        (window as any).showToast?.("No asset available for your platform", "info");
+        (window as any).showToast?.(t("updates.noAsset"), "info");
         return;
       }
       await downloadAsset(
@@ -83,10 +83,10 @@
         entry.repo_id,
         entry.repo_full_name
       );
-      (window as any).showToast?.("Download started", "success");
+      (window as any).showToast?.(t("updates.downloadStarted"), "success");
     } catch (err) {
       console.error("Download failed:", err);
-      (window as any).showToast?.("Download failed", "error");
+      (window as any).showToast?.(t("updates.downloadFailed"), "error");
     }
   }
 
@@ -98,19 +98,19 @@
 
   function timeAgo(dateStr: string): string {
     const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-    if (seconds < 60) return "just now";
+    if (seconds < 60) return t("updates.justNow");
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 60) return t("updates.minutesAgo", { m: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ago`;
+    if (hours < 24) return t("updates.hoursAgo", { h: hours });
     const days = Math.floor(hours / 24);
-    if (days < 30) return `${days}d ago`;
+    if (days < 30) return t("updates.daysAgo", { d: days });
     const months = Math.floor(days / 30);
-    return `${months}mo ago`;
+    return t("updates.monthsAgo", { mo: months });
   }
 
   const filters: { id: typeof platformFilter; label: string }[] = [
-    { id: "all", label: "All" },
+    { id: "all", label: t("updates.filterAll") },
     { id: "macos", label: "macOS" },
     { id: "windows", label: "Windows" },
     { id: "linux", label: "Linux" },
@@ -119,14 +119,14 @@
 
 <div class="p-4 h-full flex flex-col overflow-y-auto">
   <div class="flex items-center justify-between mb-4">
-    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Updates</h2>
+    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("updates.title")}</h2>
     <div class="flex gap-2 items-center">
       {#if entries.length > 0}
         <button
           onclick={handleMarkAllRead}
           class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
         >
-          Mark All Read
+          {t("updates.markAllRead")}
         </button>
       {/if}
     </div>
@@ -180,7 +180,7 @@
             class="flex-shrink-0 px-2.5 py-1 text-xs rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             aria-label="Download"
           >
-            Download
+            {t("updates.download")}
           </button>
         </div>
       {/each}
