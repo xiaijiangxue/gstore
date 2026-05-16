@@ -26,6 +26,9 @@ export interface DownloadRecordInput {
   error_message?: string | null;
 }
 
+const PAGE_SIZE = 50;
+const MAX_ROWS = 100;
+
 export async function upsertDownloadRecord(
   input: DownloadRecordInput
 ): Promise<void> {
@@ -60,12 +63,16 @@ export async function upsertDownloadRecord(
       input.error_message ?? null,
     ]
   );
+  await db.execute(
+    `DELETE FROM download_history WHERE id NOT IN (SELECT id FROM download_history ORDER BY downloaded_at DESC LIMIT ${MAX_ROWS})`
+  );
 }
 
-export async function getDownloadHistory(): Promise<DownloadRecord[]> {
+export async function getDownloadHistory(page: number = 1): Promise<DownloadRecord[]> {
   const db = await getDb();
+  const offset = (page - 1) * PAGE_SIZE;
   return db.select<DownloadRecord[]>(
-    "SELECT * FROM download_history ORDER BY downloaded_at DESC"
+    `SELECT * FROM download_history ORDER BY downloaded_at DESC LIMIT ${PAGE_SIZE} OFFSET ${offset}`
   );
 }
 

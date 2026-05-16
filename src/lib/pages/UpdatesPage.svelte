@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { InboxEntry } from "../db/release_inbox";
-  import { getInboxEntries, markAsRead, markAllAsRead, getReadSet } from "../db/release_inbox";
+  import { getInboxEntries, markAsRead, markAllAsRead, isEntryRead } from "../db/release_inbox";
   import { downloadAsset } from "../downloads";
   import { getPlatform, type Platform } from "../platform";
   import { findAssetForPlatform } from "../releases";
@@ -13,8 +13,11 @@
   let { onReadChange }: { onReadChange?: (n: number) => void } = $props();
 
   let entries = $state<InboxEntry[]>([]);
-  let readSet = $state<Set<string>>(new Set());
+  let readMap = $state<Record<string, boolean>>({});
   let loading = $state(true);
+  let loadingMore = $state(false);
+  let page = $state(1);
+  let hasMore = $state(true);
   let platformFilter = $state<"all" | Platform>("all");
   let filtering = $state(false);
   let currentPlatform = $state<Platform>("macos");
@@ -24,18 +27,45 @@
     loadEntries();
   });
 
+  async function loadPage(p: number, append: boolean = false) {
+    const items = await getInboxEntries(p);
+    if (append) {
+      entries = [...entries, ...items];
+    } else {
+      entries = items;
+    }
+    hasMore = items.length === 50;
+    const map: Record<string, boolean> = {};
+    for (const item of items) {
+      map[key(item)] = await isEntryRead(item.repo_id, item.tag_name);
+    }
+    if (append) {
+      readMap = { ...readMap, ...map };
+    } else {
+      readMap = map;
+    }
+  }
+
   async function loadEntries() {
     loading = true;
+    page = 1;
     try {
-      const [e, r] = await Promise.all([getInboxEntries(), getReadSet()]);
-      entries = e;
-      readSet = r;
+      await loadPage(1);
     } catch {
       entries = [];
-      readSet = new Set();
+      readMap = {};
     } finally {
       loading = false;
     }
+  }
+
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    loadingMore = true;
+    const nextPage = page + 1;
+    await loadPage(nextPage, true);
+    page = nextPage;
+    loadingMore = false;
   }
 
   function key(r: { repo_id: number; tag_name: string }) {
@@ -43,22 +73,24 @@
   }
 
   function isRead(entry: InboxEntry): boolean {
-    return readSet.has(key(entry));
+    return readMap[key(entry)] ?? false;
   }
 
   async function handleMarkRead(entry: InboxEntry) {
     if (isRead(entry)) return;
     await markAsRead(entry.repo_id, entry.tag_name);
-    readSet.add(key(entry));
-    readSet = new Set(readSet);
-    onReadChange?.(entries.length - readSet.size);
+    readMap[key(entry)] = true;
+    readMap = { ...readMap };
+    onReadChange?.(entries.filter((e) => !readMap[key(e)]).length);
   }
 
   async function handleMarkAllRead() {
     await markAllAsRead();
-    const readKeys = new Set(entries.map((e) => key(e)));
-    readSet = readKeys;
-    readSet = new Set(readSet);
+    const map: Record<string, boolean> = {};
+    for (const e of entries) {
+      map[key(e)] = true;
+    }
+    readMap = map;
     onReadChange?.(0);
   }
 
@@ -184,6 +216,18 @@
           </button>
         </div>
       {/each}
+      {#if hasMore}
+        {#if loadingMore}
+          <div class="py-3 text-center text-sm text-gray-400">Loading...</div>
+        {:else}
+          <button
+            onclick={loadMore}
+            class="w-full py-3 text-sm text-gray-400 hover:text-gray-200 transition-colors"
+          >
+            Load more
+          </button>
+        {/if}
+      {/if}
     </div>
   {/if}
 </div>

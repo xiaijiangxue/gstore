@@ -24,6 +24,9 @@ export interface ViewRecordInput {
   html_url?: string | null;
 }
 
+const PAGE_SIZE = 50;
+const MAX_ROWS = 500;
+
 export async function addViewRecord(input: ViewRecordInput): Promise<void> {
   const db = await getDb();
   await db.execute(
@@ -40,12 +43,16 @@ export async function addViewRecord(input: ViewRecordInput): Promise<void> {
       input.html_url ?? null,
     ]
   );
+  await db.execute(
+    `DELETE FROM view_history WHERE id NOT IN (SELECT id FROM view_history ORDER BY viewed_at DESC LIMIT ${MAX_ROWS})`
+  );
 }
 
-export async function getViewHistory(): Promise<ViewRecord[]> {
+export async function getViewHistory(page: number = 1): Promise<ViewRecord[]> {
   const db = await getDb();
+  const offset = (page - 1) * PAGE_SIZE;
   return db.select<ViewRecord[]>(
-    "SELECT * FROM view_history ORDER BY viewed_at DESC"
+    `SELECT * FROM view_history ORDER BY viewed_at DESC LIMIT ${PAGE_SIZE} OFFSET ${offset}`
   );
 }
 
@@ -55,7 +62,9 @@ export async function clearViewHistory(): Promise<void> {
 }
 
 export async function searchViewHistory(prefix: string): Promise<ViewRecord[]> {
-  const all = await getViewHistory();
-  const lower = prefix.toLowerCase();
-  return all.filter((r) => r.full_name.toLowerCase().includes(lower)).slice(0, 5);
+  const db = await getDb();
+  return db.select<ViewRecord[]>(
+    "SELECT * FROM view_history WHERE LOWER(full_name) LIKE $1 ORDER BY viewed_at DESC LIMIT 5",
+    [`%${prefix.toLowerCase()}%`]
+  );
 }

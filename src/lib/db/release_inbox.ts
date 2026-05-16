@@ -22,6 +22,9 @@ export interface InboxEntryInput {
   published_at: string;
 }
 
+const PAGE_SIZE = 50;
+const MAX_ROWS = 200;
+
 export async function insertInboxEntry(input: InboxEntryInput): Promise<void> {
   const db = await getDb();
   await db.execute(
@@ -37,12 +40,16 @@ export async function insertInboxEntry(input: InboxEntryInput): Promise<void> {
       input.published_at,
     ]
   );
+  await db.execute(
+    `DELETE FROM release_inbox WHERE id NOT IN (SELECT id FROM release_inbox ORDER BY published_at DESC LIMIT ${MAX_ROWS})`
+  );
 }
 
-export async function getInboxEntries(): Promise<InboxEntry[]> {
+export async function getInboxEntries(page: number = 1): Promise<InboxEntry[]> {
   const db = await getDb();
+  const offset = (page - 1) * PAGE_SIZE;
   return db.select<InboxEntry[]>(
-    "SELECT * FROM release_inbox ORDER BY published_at DESC"
+    `SELECT id, repo_id, repo_full_name, tag_name, release_name, SUBSTR(body, 1, 200) as body, html_url, published_at, fetched_at FROM release_inbox ORDER BY published_at DESC LIMIT ${PAGE_SIZE} OFFSET ${offset}`
   );
 }
 
@@ -72,10 +79,11 @@ export async function getUnreadCount(): Promise<number> {
   return rows[0].count;
 }
 
-export async function getReadSet(): Promise<Set<string>> {
+export async function isEntryRead(repo_id: number, tag_name: string): Promise<boolean> {
   const db = await getDb();
-  const rows = await db.select<{ repo_id: number; tag_name: string }[]>(
-    "SELECT repo_id, tag_name FROM release_reads"
+  const rows = await db.select<{ count: number }[]>(
+    "SELECT COUNT(*) as count FROM release_reads WHERE repo_id = $1 AND tag_name = $2",
+    [repo_id, tag_name]
   );
-  return new Set(rows.map((r) => `${r.repo_id}:${r.tag_name}`));
+  return rows[0].count > 0;
 }

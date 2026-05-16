@@ -13,7 +13,15 @@
   let history = $state<ViewRecord[]>([]);
   let favMap = $state<Record<number, boolean>>({});
   let loading = $state(true);
+  let loadingMore = $state(false);
+  let page = $state(1);
+  let hasMore = $state(true);
   let selectedRepo = $state<GitHubRepo | null>(null);
+
+  async function loadHistory(p: number) {
+    const items = await getViewHistory(p);
+    return items;
+  }
 
   async function refreshFavoriteMap(items: ViewRecord[]) {
     const favorites = await loadFavorites();
@@ -25,25 +33,41 @@
     favMap = nextMap;
   }
 
-  $effect(() => {
-    loading = true;
-    getViewHistory()
-      .then((h) => {
-        history = h;
-        return refreshFavoriteMap(h);
-      })
-      .catch(() => {
+  async function refreshHistory(p: number, append: boolean = false) {
+    try {
+      const items = await getViewHistory(p);
+      if (append) {
+        history = [...history, ...items];
+      } else {
+        history = items;
+      }
+      hasMore = items.length === 50;
+      await refreshFavoriteMap(history);
+    } catch {
+      if (!append) {
         history = [];
         favMap = {};
-      })
-      .finally(() => {
-        loading = false;
-      });
+      }
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    loadingMore = true;
+    const nextPage = page + 1;
+    await refreshHistory(nextPage, true);
+    page = nextPage;
+    loadingMore = false;
+  }
+
+  $effect(() => {
+    loading = true;
+    page = 1;
+    refreshHistory(1)
+      .finally(() => { loading = false; });
 
     const unsub = subscribeFavorites(() => {
-      refreshFavoriteMap(history).catch(() => {
-        favMap = {};
-      });
+      refreshFavoriteMap(history).catch(() => { favMap = {}; });
     });
     return unsub;
   });
@@ -155,6 +179,18 @@
             />
           {/each}
         </div>
+        {#if hasMore}
+          {#if loadingMore}
+            <div class="py-3 text-center text-sm text-gray-400">Loading...</div>
+          {:else}
+            <button
+              onclick={loadMore}
+              class="w-full py-3 text-sm text-gray-400 hover:text-gray-200 transition-colors"
+            >
+              Load more
+            </button>
+          {/if}
+        {/if}
       {/if}
     </div>
   {/if}
