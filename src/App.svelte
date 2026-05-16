@@ -4,6 +4,7 @@
   import FavoritesPage from "./lib/pages/FavoritesPage.svelte";
   import HistoryPage from "./lib/pages/HistoryPage.svelte";
   import TrendingPage from "./lib/pages/TrendingPage.svelte";
+  import DownloadsPage from "./lib/pages/DownloadsPage.svelte";
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
@@ -11,7 +12,7 @@
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
 
-  let activeTab = $state<"search" | "favorites" | "history" | "trending" | "settings">("search");
+  let activeTab = $state<"search" | "favorites" | "history" | "trending" | "downloads" | "settings">("search");
 
   interface ToastMsg {
     id: number;
@@ -33,7 +34,7 @@
     toastQueue = toastQueue.filter((t) => t.id !== id);
   }
 
-  function switchTab(tab: "search" | "favorites" | "history" | "trending" | "settings") {
+  function switchTab(tab: "search" | "favorites" | "history" | "trending" | "downloads" | "settings") {
     activeTab = tab;
     setBackHandler(null);
   }
@@ -113,6 +114,9 @@
     {/if}
     <div class="h-full" class:hidden={activeTab !== "trending"}>
       <TrendingPage />
+    </div>
+    <div class="h-full" class:hidden={activeTab !== "downloads"}>
+      <DownloadsPage />
     </div>
     <div class="h-full" class:hidden={activeTab !== "history"}>
       <HistoryPage />
