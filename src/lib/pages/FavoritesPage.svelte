@@ -80,15 +80,15 @@
               const updates = await checkForUpdates();
               checkingUpdates = false;
               if (updates.length > 0) {
-                (window as any).showToast?.(updates.length + " updates found", "info");
+                (window as any).showToast?.(t("favorites.updatesFound", { count: updates.length }), "info");
               } else {
-                (window as any).showToast?.("All projects up to date", "success");
+                (window as any).showToast?.(t("favorites.upToDate"), "success");
               }
             }}
             disabled={checkingUpdates}
             class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
           >
-            Check Updates
+            {t("favorites.checkUpdates")}
           </button>
         {/if}
       </div>

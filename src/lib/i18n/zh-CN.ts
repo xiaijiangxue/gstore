@@ -6,6 +6,8 @@ export default {
   sidebar: {
     search: "搜索",
     favorites: "收藏",
+    trending: "趋势",
+    downloads: "下载",
     history: "历史",
     settings: "设置",
     navAriaLabel: "主导航",
@@ -31,6 +33,9 @@ export default {
   favorites: {
     title: "我的收藏",
     empty: "还没有收藏任何项目，去搜索并标注星标吧。",
+    checkUpdates: "检查更新",
+    updatesFound: "发现 {count} 个更新",
+    upToDate: "所有项目已是最新",
   },
   history: {
     title: "浏览历史",
@@ -74,6 +79,8 @@ export default {
     retry: "重试",
     fullReleaseNotes: "查看完整发布说明",
     releaseNotesTitle: "{tag} 发布说明",
+    cancelled: "已取消",
+    cancelDownload: "取消下载",
   },
   settings: {
     title: "设置",
@@ -92,5 +99,16 @@ export default {
   card: {
     addFav: "添加收藏",
     removeFav: "取消收藏",
+  },
+  trending: {
+    title: "趋势",
+    today: "今日",
+    thisWeek: "本周",
+    thisMonth: "本月",
+    error: "加载趋势失败",
+  },
+  downloads: {
+    title: "下载记录",
+    empty: "还没有下载记录，下载一个发布版本即可记录。",
   },
 };

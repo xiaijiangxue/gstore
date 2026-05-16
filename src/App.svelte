@@ -9,6 +9,7 @@
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
   import { getLocale } from "./lib/i18n/index.svelte";
+  import { t } from "./lib/i18n/index.svelte";
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
 
@@ -84,7 +85,7 @@
     checkForUpdates().then((updates) => {
       if (updates.length > 0) {
         showToast(
-          updates.length + " project" + (updates.length > 1 ? "s have" : " has") + " new releases: " + updates.join(", "),
+          t("favorites.updatesFound", { count: updates.length }) + ": " + updates.join(", "),
           "info"
         );
       }

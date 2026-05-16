@@ -6,6 +6,8 @@ export default {
   sidebar: {
     search: "Search",
     favorites: "Favorites",
+    trending: "Trending",
+    downloads: "Downloads",
     history: "History",
     settings: "Settings",
     navAriaLabel: "Main navigation",
@@ -31,6 +33,9 @@ export default {
   favorites: {
     title: "Favorites",
     empty: "No favorites yet. Search and star a project to get started.",
+    checkUpdates: "Check Updates",
+    updatesFound: "{count} updates found",
+    upToDate: "All projects up to date",
   },
   history: {
     title: "History",
@@ -74,6 +79,8 @@ export default {
     retry: "Retry",
     fullReleaseNotes: "View full release notes",
     releaseNotesTitle: "{tag} Release Notes",
+    cancelled: "Cancelled",
+    cancelDownload: "Cancel download",
   },
   settings: {
     title: "Settings",
@@ -92,5 +99,16 @@ export default {
   card: {
     addFav: "Add to favorites",
     removeFav: "Remove from favorites",
+  },
+  trending: {
+    title: "Trending",
+    today: "Today",
+    thisWeek: "This week",
+    thisMonth: "This month",
+    error: "Failed to load trending",
+  },
+  downloads: {
+    title: "Downloads",
+    empty: "No downloads yet. Download a release asset to get started.",
   },
 };

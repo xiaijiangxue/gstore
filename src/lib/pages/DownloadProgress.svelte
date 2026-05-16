@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DownloadState } from "../stores/downloads";
   import { cancelAssetDownload } from "../downloads";
+  import { t } from "../i18n/index.svelte";
 
   let { state }: { state: DownloadState } = $props();
 
@@ -26,7 +27,7 @@
   <button
     onclick={() => cancelAssetDownload(state.assetUrl)}
     class="px-1.5 py-0.5 rounded bg-gray-600 hover:bg-gray-500 text-white transition-colors flex-shrink-0"
-    aria-label="Cancel download"
+    aria-label={t("releases.cancelDownload")}
   >
     <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
       <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />

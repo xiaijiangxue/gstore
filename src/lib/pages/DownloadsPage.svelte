@@ -2,7 +2,7 @@
   import { getDownloadHistory } from "../db/downloads";
   import type { DownloadRecord } from "../db/downloads";
   import EmptyState from "./EmptyState.svelte";
-  import { getLocale } from "../i18n/index.svelte";
+  import { t, getLocale } from "../i18n/index.svelte";
 
   let records = $state<DownloadRecord[]>([]);
   let loading = $state(true);
@@ -32,7 +32,7 @@
 </script>
 
 <div class="p-4 h-full flex flex-col overflow-y-auto">
-  <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">Downloads</h2>
+  <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">{t("downloads.title")}</h2>
 
   {#if loading}
     <div class="space-y-2">
@@ -41,7 +41,7 @@
       {/each}
     </div>
   {:else if records.length === 0}
-    <EmptyState message="No downloads yet. Download a release asset to get started." />
+    <EmptyState message={t("downloads.empty")} />
   {:else}
     <div class="space-y-2">
       {#each records as record (record.id)}

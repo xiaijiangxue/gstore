@@ -86,14 +86,14 @@
   {:else}
     <div class="flex-1 flex flex-col p-4 overflow-y-auto">
       <div class="flex items-center gap-3 mb-4">
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Trending</h2>
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("trending.title")}</h2>
         <div class="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5">
           {#each ["daily", "weekly", "monthly"] as p}
             <button
               onclick={() => { period = p as typeof period; fetchTrending(); }}
               class="px-2.5 py-1 text-xs rounded-md transition-colors {period === p ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}"
             >
-              {p === "daily" ? "Today" : p === "weekly" ? "This week" : "This month"}
+              {p === "daily" ? t("trending.today") : p === "weekly" ? t("trending.thisWeek") : t("trending.thisMonth")}
             </button>
           {/each}
         </div>
@@ -102,7 +102,7 @@
       {#if loading}
         <LoadingSkeleton count={5} />
       {:else if errorType}
-        <ErrorState message="Failed to load trending" onRetry={fetchTrending} />
+        <ErrorState message={t("trending.error")} onRetry={fetchTrending} />
       {:else}
         <div class="space-y-2">
           {#each results as repo (repo.id)}
