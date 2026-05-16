@@ -20,6 +20,13 @@ export default {
       "API 访问频率超限，请在设置中配置 GitHub Token。",
     networkError: "网络连接失败，请检查网络。",
     loadMoreFailed: "加载更多结果失败。",
+    filterLanguage: "语言",
+    filterSort: "排序",
+    filterSortBest: "最佳匹配",
+    filterSortStars: "最多星标",
+    filterSortForks: "最多复刻",
+    filterSortUpdated: "最近更新",
+    filterApply: "应用筛选",
   },
   favorites: {
     title: "我的收藏",

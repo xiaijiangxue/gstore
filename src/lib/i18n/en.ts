@@ -20,6 +20,13 @@ export default {
       "API rate limit exceeded. Please configure a GitHub Token in Settings.",
     networkError: "Network error. Please check your connection.",
     loadMoreFailed: "Failed to load more results.",
+    filterLanguage: "Language",
+    filterSort: "Sort by",
+    filterSortBest: "Best match",
+    filterSortStars: "Most stars",
+    filterSortForks: "Most forks",
+    filterSortUpdated: "Recently updated",
+    filterApply: "Apply filters",
   },
   favorites: {
     title: "Favorites",
