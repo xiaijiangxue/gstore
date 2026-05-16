@@ -9,11 +9,15 @@
   import { t } from "../i18n/index";
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
+  import MarkdownIt from "markdown-it";
+
+  const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
   let { onReadChange }: { onReadChange?: (n: number) => void } = $props();
 
   let entries = $state<InboxEntry[]>([]);
   let readMap = $state<Record<string, boolean>>({});
+  let expanded = $state<Set<number>>(new Set());
   let loading = $state(true);
   let loadingMore = $state(false);
   let page = $state(1);
@@ -74,6 +78,20 @@
 
   function isRead(entry: InboxEntry): boolean {
     return readMap[key(entry)] ?? false;
+  }
+
+  function toggleExpand(id: number) {
+    const next = new Set(expanded);
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    expanded = next;
+  }
+
+  function renderMd(text: string): string {
+    return md.render(text);
   }
 
   async function handleMarkRead(entry: InboxEntry) {
@@ -202,9 +220,20 @@
               <span class="text-xs text-gray-400 dark:text-gray-500 ml-auto">{timeAgo(entry.published_at)}</span>
             </div>
             {#if entry.body}
-              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
-                {entry.body.slice(0, 200)}{entry.body.length > 200 ? "..." : ""}
-              </p>
+              <div
+                onclick={(e) => { e.stopPropagation(); toggleExpand(entry.id); }}
+                class="{expanded.has(entry.id) ? '' : 'line-clamp-2'} prose prose-xs dark:prose-invert max-w-none mt-1 cursor-pointer text-xs text-gray-500 dark:text-gray-400"
+              >
+                {@html expanded.has(entry.id) ? renderMd(entry.body) : renderMd(entry.body.slice(0, 200))}
+              </div>
+              {#if entry.body.length > 200}
+                <button
+                  onclick={(e) => { e.stopPropagation(); toggleExpand(entry.id); }}
+                  class="text-xs text-blue-500 hover:text-blue-400 mt-0.5"
+                >
+                  {expanded.has(entry.id) ? "Show less" : "Show more"}
+                </button>
+              {/if}
             {/if}
           </div>
           <button
