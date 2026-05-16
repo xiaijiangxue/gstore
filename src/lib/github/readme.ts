@@ -64,5 +64,29 @@ function rewriteReadmeUrls(
     }
   );
 
+  // Rewrite src attributes in HTML <img> tags
+  // Handles: relative paths, /-rooted paths, and GitHub blob URLs
+  content = content.replace(
+    /<img\s[^>]*?src="([^"]+)"[^>]*?\/?>/g,
+    (_match, src) => {
+      // Already an absolute URL to a different host — leave it
+      if (src.startsWith("http://") || src.startsWith("https://")) {
+        // GitHub blob URL for this repo — rewrite to raw
+        const blobRe = new RegExp(
+          `^https://github\\.com/${escapedOwner}/${escapedRepo}/blob/[^/]+/(.+)$`
+        );
+        const blobMatch = src.match(blobRe);
+        if (blobMatch) {
+          return _match.replace(src, `${rawBase}/${blobMatch[1]}`);
+        }
+        // Other absolute URL — leave as-is
+        return _match;
+      }
+      // Relative or /-rooted path — rewrite to raw
+      const relativePath = src.startsWith("/") ? src.slice(1) : src.replace(/^\.\//, "");
+      return _match.replace(src, `${rawBase}/${relativePath}`);
+    }
+  );
+
   return content;
 }
