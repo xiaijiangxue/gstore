@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, AtomicBool, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use tokio::io::AsyncWriteExt;
 
 use tauri::{AppHandle, Emitter};
@@ -90,7 +91,7 @@ pub async fn download_asset(
     use futures_util::StreamExt;
     while let Some(chunk_result) = stream.next().await {
         // Check for cancellation
-        if cancel_flag.load(std::sync::atomic::Ordering::Relaxed) {
+        if cancel_flag.load(Ordering::Relaxed) {
             drop(file);
             let _ = tokio::fs::remove_file(&temp_path).await;
             let _ = app.emit(
@@ -141,7 +142,7 @@ pub async fn download_asset(
 pub async fn cancel_download(asset_url: String) -> Result<(), String> {
     let flags = cancel_flags().lock().unwrap();
     if let Some(flag) = flags.get(&asset_url) {
-        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        flag.store(true, Ordering::Relaxed);
         Ok(())
     } else {
         Err("No active download found for this asset".into())
