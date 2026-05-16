@@ -44,7 +44,7 @@
   let rendered = $derived(md.render(content));
 </script>
 
-<div class="p-4 prose prose-invert max-w-none text-sm">
+<div class="p-4 prose prose-invert max-w-none text-sm overflow-x-auto">
   <div class="text-xs text-gray-500 mb-2">{repoName}/README.md</div>
   <div class="markdown-body">{@html rendered}</div>
 </div>
@@ -63,8 +63,12 @@
   :global(.markdown-body ul), :global(.markdown-body ol) { padding-left: 1.5rem; margin: 0.5rem 0; color: var(--readme-text); }
   :global(.markdown-body li) { margin: 0.2rem 0; }
   :global(.markdown-body blockquote) { border-left: 3px solid var(--readme-hr); padding-left: 1rem; color: var(--readme-blockquote); margin: 0.5rem 0; }
-  :global(.markdown-body img) { max-width: 100%; border-radius: 4px; margin: 0.5rem 0; }
+  :global(.markdown-body) { overflow-wrap: break-word; word-break: break-word; }
+  :global(.markdown-body img) { display: inline-block; max-width: 100%; height: auto; border-radius: 4px; margin: 0.5rem 0; }
   :global(.markdown-body table) { border-collapse: collapse; width: 100%; margin: 0.8rem 0; }
+  :global(.markdown-body table picture), :global(.markdown-body table img) { max-width: 100%; height: auto; }
+  :global(.markdown-body picture) { display: inline-block; max-width: 100%; }
+  :global(.markdown-body picture img) { max-width: 100%; height: auto; }
   :global(.markdown-body th), :global(.markdown-body td) { border: 1px solid var(--readme-table-border); padding: 0.4rem 0.6rem; text-align: left; }
   :global(.markdown-body th) { background: var(--readme-table-header); color: var(--readme-heading); font-weight: 600; }
   :global(.markdown-body hr) { border-color: var(--readme-hr); margin: 1rem 0; }
