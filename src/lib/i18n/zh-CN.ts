@@ -165,13 +165,6 @@ export default {
     eventView: "浏览了",
     refresh: "刷新",
   },
-  trends: {
-    tab: "趋势",
-    starHistory: "Star 历史",
-    releaseTimeline: "发布历史",
-    notSupported: "此平台暂不支持趋势数据",
-    noStars: "暂无 Star 历史数据",
-  },
   updates: {
     title: "更新",
     empty: "暂无更新，添加收藏后会自动检查。",

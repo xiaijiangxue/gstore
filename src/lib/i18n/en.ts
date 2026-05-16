@@ -165,13 +165,6 @@ export default {
     eventView: "Viewed",
     refresh: "Refresh",
   },
-  trends: {
-    tab: "Trends",
-    starHistory: "Star History",
-    releaseTimeline: "Release Timeline",
-    notSupported: "Trend data not available for this platform",
-    noStars: "No star history data",
-  },
   updates: {
     title: "Updates",
     empty: "No updates yet. Add favorites and check back later.",
