@@ -3,7 +3,6 @@
   import { getAdapter } from "../adapters/index";
   import ReadmeViewer from "./ReadmeViewer.svelte";
   import ReleasesList from "./ReleasesList.svelte";
-  import TrendsPanel from "./TrendsPanel.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import { t } from "../i18n/index";
   import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
@@ -16,7 +15,7 @@
   let loading = $state(true);
   let readmeLoading = $state(true);
   let releasesLoading = $state(true);
-  let tab = $state<"readme" | "releases" | "trends">("readme");
+  let tab = $state<"readme" | "releases">("readme");
   let isFav = $state(false);
   let readmeError = $state(false);
   let favLabel = $derived(isFav ? t("card.removeFav") : t("card.addFav"));
@@ -182,7 +181,7 @@
       </button>
       <button
         onclick={() => (tab = "releases")}
-        class="px-4 py-2 text-xs font-medium transition-colors flex-1"
+        class="px-4 py-2 text-xs font-medium transition-colors"
         class:text-blue-400={tab === "releases"}
         class:text-gray-500={tab !== "releases"}
         class:border-b-2={tab === "releases"}
@@ -190,18 +189,6 @@
       >
         {t("detail.tabReleases")}
       </button>
-      {#if repo.source !== "gitee"}
-        <button
-          onclick={() => (tab = "trends")}
-          class="px-4 py-2 text-xs font-medium transition-colors flex-1"
-          class:text-blue-400={tab === "trends"}
-          class:text-gray-500={tab !== "trends"}
-          class:border-b-2={tab === "trends"}
-          class:border-blue-400={tab === "trends"}
-        >
-          {t("trends.tab")}
-        </button>
-      {/if}
     </div>
 
     <div class="flex-1 overflow-y-auto min-h-0">
@@ -215,7 +202,7 @@
       {:else}
         <ReadmeViewer content={readme} repoName={repo.full_name} />
       {/if}
-    {:else if tab === "releases"}
+    {:else}
       {#if releasesLoading}
         <div class="p-4">
           <LoadingSkeleton count={2} />
@@ -223,8 +210,6 @@
       {:else}
         <ReleasesList releases={releases} repoId={repo.id} repoFullName={repo.full_name} />
       {/if}
-    {:else if tab === "trends"}
-      <TrendsPanel {repo} {releases} />
     {/if}
     </div>
   {/if}
