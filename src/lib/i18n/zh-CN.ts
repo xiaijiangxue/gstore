@@ -140,6 +140,7 @@ export default {
   updates: {
     title: "更新",
     empty: "暂无更新，添加收藏后会自动检查。",
+    refresh: "刷新",
     markAllRead: "全部标为已读",
     filterAll: "全部",
     download: "下载",

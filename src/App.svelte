@@ -14,7 +14,6 @@
 
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
-  import { refreshInbox } from "./lib/updateInbox";
   import { getUnreadCount } from "./lib/db/release_inbox";
 
   type Tab = "search" | "favorites" | "history" | "trending" | "downloads" | "updates" | "settings";
@@ -31,6 +30,7 @@
   });
   let localeTick = $state(0);
   let unreadCount = $state(0);
+  let updatesRefreshKey = $state(0);
 
   $effect(() => {
     const unsub = subscribe(() => localeTick++);
@@ -70,9 +70,7 @@
     mountedTabs = { ...mountedTabs, [tab]: true };
     setBackHandler(null);
     if (tab === "updates") {
-      refreshInbox().then(() => {
-        getUnreadCount().then((n) => { unreadCount = n; });
-      }).catch(() => {});
+      updatesRefreshKey++;
     }
   }
 
@@ -189,7 +187,7 @@
     {/if}
     {#if mountedTabs.updates}
       <div class="h-full" class:hidden={activeTab !== "updates"}>
-        <UpdatesPage onReadChange={(n) => { unreadCount = n; }} />
+        <UpdatesPage onReadChange={(n) => { unreadCount = n; }} refreshKey={updatesRefreshKey} />
       </div>
     {/if}
   </main>

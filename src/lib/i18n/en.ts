@@ -140,6 +140,7 @@ export default {
   updates: {
     title: "Updates",
     empty: "No updates yet. Add favorites and check back later.",
+    refresh: "Refresh",
     markAllRead: "Mark All Read",
     filterAll: "All",
     download: "Download",

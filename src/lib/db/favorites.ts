@@ -1,4 +1,5 @@
 import { getDb } from "../db";
+import { removeInboxForRepo } from "./release_inbox";
 
 export interface Favorite {
   id: number;
@@ -45,6 +46,7 @@ export async function addFavorite(input: FavoriteInput): Promise<void> {
 export async function removeFavorite(repoId: number): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM favorites WHERE repo_id = $1", [repoId]);
+  await removeInboxForRepo(repoId);
 }
 
 export async function getFavorites(): Promise<Favorite[]> {

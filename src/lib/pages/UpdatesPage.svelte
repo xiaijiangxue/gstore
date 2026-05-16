@@ -10,15 +10,18 @@
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import MarkdownIt from "markdown-it";
+  import { refreshInbox } from "../updateInbox";
+  import { subscribe as subscribeFavorites, loadFavorites } from "../stores/favorites";
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
-  let { onReadChange }: { onReadChange?: (n: number) => void } = $props();
+  let { onReadChange, refreshKey = 0 }: { onReadChange?: (n: number) => void; refreshKey?: number } = $props();
 
   let entries = $state<InboxEntry[]>([]);
   let readMap = $state<Record<string, boolean>>({});
   let expanded = $state<Set<number>>(new Set());
   let loading = $state(true);
+  let refreshing = $state(false);
   let loadingMore = $state(false);
   let page = $state(1);
   let hasMore = $state(true);
@@ -28,8 +31,56 @@
 
   onMount(() => {
     getPlatform().then((p) => { currentPlatform = p; });
-    loadEntries();
+    loadFromCache();
+    refreshFromApi();
+    return subscribeFavorites(removeUnfavorited);
   });
+
+  $effect(() => {
+    if (refreshKey > 0) {
+      loadFromCache();
+      refreshFromApi();
+    }
+  });
+
+  async function removeUnfavorited() {
+    const favs = await loadFavorites();
+    const favIds = new Set(favs.map((f) => f.repo_id));
+    const kept = entries.filter((e) => favIds.has(e.repo_id));
+    if (kept.length < entries.length) {
+      entries = kept;
+      readMap = Object.fromEntries(Object.entries(readMap).filter(([k]) =>
+        kept.some((e) => key(e) === k)
+      ));
+      onReadChange?.(entries.filter((e) => !readMap[key(e)]).length);
+    }
+  }
+
+  async function loadFromCache() {
+    loading = true;
+    page = 1;
+    try {
+      await loadPage(1);
+    } catch {
+      entries = [];
+      readMap = {};
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function refreshFromApi() {
+    refreshing = true;
+    try {
+      await refreshInbox();
+      await loadPage(1);
+      onReadChange?.(entries.filter((e) => !readMap[key(e)]).length);
+    } catch {
+      // API refresh failed, cache data is already shown
+    } finally {
+      refreshing = false;
+    }
+  }
 
   async function loadPage(p: number, append: boolean = false) {
     const items = await getInboxEntries(p);
@@ -47,19 +98,6 @@
       readMap = { ...readMap, ...map };
     } else {
       readMap = map;
-    }
-  }
-
-  async function loadEntries() {
-    loading = true;
-    page = 1;
-    try {
-      await loadPage(1);
-    } catch {
-      entries = [];
-      readMap = {};
-    } finally {
-      loading = false;
     }
   }
 
@@ -173,6 +211,13 @@
     <div class="flex gap-2 items-center">
       {#if entries.length > 0}
         <button
+          onclick={refreshFromApi}
+          disabled={refreshing}
+          class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+        >
+          {refreshing ? "..." : t("updates.refresh")}
+        </button>
+        <button
           onclick={handleMarkAllRead}
           class="text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
         >
@@ -195,6 +240,13 @@
 
   {#if loading}
     <LoadingSkeleton count={5} />
+  {:else if refreshing && entries.length === 0}
+    <div class="flex-1 flex items-center justify-center">
+      <div class="text-center">
+        <div class="animate-spin w-8 h-8 border-2 border-gray-300 border-t-blue-500 rounded-full mx-auto mb-3"></div>
+        <p class="text-sm text-gray-400">Checking for updates...</p>
+      </div>
+    </div>
   {:else if filtered.length === 0}
     <EmptyState message={t("updates.empty")} />
   {:else}

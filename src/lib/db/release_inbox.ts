@@ -45,6 +45,12 @@ export async function insertInboxEntry(input: InboxEntryInput): Promise<void> {
   );
 }
 
+export async function removeInboxForRepo(repoId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute("DELETE FROM release_inbox WHERE repo_id = $1", [repoId]);
+  await db.execute("DELETE FROM release_reads WHERE repo_id = $1", [repoId]);
+}
+
 export async function getInboxEntries(page: number = 1): Promise<InboxEntry[]> {
   const db = await getDb();
   const offset = (page - 1) * PAGE_SIZE;
