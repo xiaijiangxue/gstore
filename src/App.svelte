@@ -3,10 +3,11 @@
   import Sidebar from "./lib/components/Sidebar.svelte";
   import SearchPage from "./lib/pages/SearchPage.svelte";
   import FavoritesPage from "./lib/pages/FavoritesPage.svelte";
+  import HistoryPage from "./lib/pages/HistoryPage.svelte";
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
 
-  let activeTab = $state<"search" | "favorites" | "settings">("search");
+  let activeTab = $state<"search" | "favorites" | "history" | "settings">("search");
   let theme = $state<"dark" | "light">("dark");
 
   interface ToastMsg {
@@ -29,7 +30,7 @@
     toastQueue = toastQueue.filter((t) => t.id !== id);
   }
 
-  function switchTab(tab: "search" | "favorites" | "settings") {
+  function switchTab(tab: "search" | "favorites" | "history" | "settings") {
     activeTab = tab;
   }
 
@@ -49,6 +50,10 @@
           case "3":
             e.preventDefault();
             switchTab("settings");
+            break;
+          case "4":
+            e.preventDefault();
+            switchTab("history");
             break;
           case "k":
             e.preventDefault();
@@ -78,11 +83,13 @@
 
   <main class="flex-1 overflow-hidden">
     {#key activeTab}
-      <div transition:fade={{ duration: 100 }}>
+      <div transition:fade={{ duration: 100 }} class="h-full">
         {#if activeTab === "search"}
           <SearchPage />
         {:else if activeTab === "favorites"}
           <FavoritesPage />
+        {:else if activeTab === "history"}
+          <HistoryPage />
         {:else if activeTab === "settings"}
           <SettingsPage />
         {/if}

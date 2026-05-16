@@ -4,7 +4,7 @@
   let { content, repoName }: { content: string; repoName: string } = $props();
 
   const md = new MarkdownIt({
-    html: false,
+    html: true,
     linkify: true,
     breaks: true,
   });

@@ -59,7 +59,7 @@
 
 <div class="h-full">
   {#if selectedRepo}
-    <div class="h-full overflow-y-auto">
+    <div class="h-full min-h-0">
       <DetailPage repo={selectedRepo} onBack={backToList} />
     </div>
   {:else}

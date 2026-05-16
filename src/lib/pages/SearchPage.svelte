@@ -94,7 +94,7 @@
 
 <div class="h-full flex">
   {#if selectedRepo}
-    <div class="flex-1 overflow-y-auto">
+    <div class="flex-1 min-h-0">
       <DetailPage repo={selectedRepo} onBack={backToList} />
     </div>
   {:else}

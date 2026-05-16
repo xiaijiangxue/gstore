@@ -4,6 +4,7 @@
   import { getReadme } from "../github/readme";
   import { getReleases } from "../github/releases";
   import { isFavorite, addFavorite, removeFavorite } from "../db/favorites";
+  import { addViewRecord } from "../db/view_history";
   import ReadmeViewer from "./ReadmeViewer.svelte";
   import ReleasesList from "./ReleasesList.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
@@ -56,6 +57,16 @@
       });
 
     isFavorite(repo.id).then((v) => (isFav = v));
+    addViewRecord({
+      repo_id: repo.id,
+      full_name: repo.full_name,
+      owner: repo.owner.login,
+      avatar_url: repo.owner.avatar_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+      html_url: repo.html_url,
+    }).catch((e) => console.error("addViewRecord failed:", e));
   });
 
   async function toggleFav() {
@@ -94,8 +105,8 @@
   }
 </script>
 
-<div class="h-full overflow-y-auto">
-  <div class="sticky top-0 bg-gray-950/95 backdrop-blur-sm z-10 px-4 pt-3 pb-2 flex items-center gap-2 border-b border-gray-800">
+<div class="flex flex-col h-full min-h-0">
+  <div class="flex-shrink-0 bg-gray-950/95 z-10 px-4 pt-3 pb-2 flex items-center gap-2 border-b border-gray-800">
     <button onclick={onBack} class="p-1 hover:bg-gray-800 rounded transition-colors" aria-label="Back">
       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -122,7 +133,7 @@
       <LoadingSkeleton count={2} />
     </div>
   {:else if detail}
-    <div class="px-4 py-3 border-b border-gray-800">
+    <div class="flex-shrink-0 px-4 py-3 border-b border-gray-800">
       <div class="flex flex-wrap items-center gap-3 text-xs">
         <span class="text-gray-100 font-medium">{formatNumber(detail.stargazers_count)}</span>
         <span class="text-gray-500">stars</span>
@@ -156,7 +167,7 @@
       </div>
     </div>
 
-    <div class="flex border-b border-gray-800">
+    <div class="flex-shrink-0 flex border-b border-gray-800">
       <button
         onclick={() => (tab = "readme")}
         class="px-4 py-2 text-xs font-medium transition-colors"
@@ -179,6 +190,7 @@
       </button>
     </div>
 
+    <div class="flex-1 overflow-y-auto min-h-0">
     {#if tab === "readme"}
       {#if readmeLoading}
         <div class="p-4">
@@ -198,5 +210,6 @@
         <ReleasesList releases={releases} repoId={repo.id} repoFullName={repo.full_name} />
       {/if}
     {/if}
+    </div>
   {/if}
 </div>
