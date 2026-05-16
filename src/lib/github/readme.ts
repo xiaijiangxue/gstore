@@ -10,7 +10,9 @@ export async function getReadme(
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`
     );
     if (data.encoding === "base64") {
-      const decoded = atob(data.content);
+      const decoded = new TextDecoder("utf-8").decode(
+        Uint8Array.from(atob(data.content), (c) => c.charCodeAt(0))
+      );
       return rewriteReadmeUrls(decoded, owner, repo);
     }
     return data.content;
