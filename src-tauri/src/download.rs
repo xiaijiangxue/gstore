@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::io::AsyncWriteExt;
@@ -9,6 +10,16 @@ use tauri::{AppHandle, Emitter};
 fn cancel_flags() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
     static FLAGS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
     FLAGS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+struct CancelFlagGuard {
+    asset_url: String,
+}
+
+impl Drop for CancelFlagGuard {
+    fn drop(&mut self) {
+        cancel_flags().lock().unwrap().remove(&self.asset_url);
+    }
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -68,6 +79,9 @@ pub async fn download_asset(
         let mut flags = cancel_flags().lock().unwrap();
         flags.insert(asset_url.clone(), cancel_flag.clone());
     }
+    let _cancel_flag_guard = CancelFlagGuard {
+        asset_url: asset_url.clone(),
+    };
 
     let temp_path = format!("{}/{}.ghunter.tmp", save_dir, safe_file_name);
     let final_path = format!("{}/{}", save_dir, safe_file_name);
@@ -119,9 +133,6 @@ pub async fn download_asset(
         );
     }
 
-    // Clean up flag
-    cancel_flags().lock().unwrap().remove(&asset_url);
-
     // Atomically rename temp file to final name
     tokio::fs::rename(&temp_path, &final_path)
         .await
@@ -147,4 +158,40 @@ pub async fn cancel_download(asset_url: String) -> Result<(), String> {
     } else {
         Err("No active download found for this asset".into())
     }
+}
+
+#[tauri::command]
+pub fn reveal_download(file_path: String) -> Result<(), String> {
+    let path = Path::new(&file_path);
+    if !path.exists() {
+        return Err("File no longer exists".into());
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+      Command::new("open")
+            .arg("-R")
+            .arg(&file_path)
+            .spawn()
+            .map_err(|e| format!("Failed to reveal file: {}", e))?;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer")
+            .arg(format!("/select,{}", file_path))
+            .spawn()
+            .map_err(|e| format!("Failed to reveal file: {}", e))?;
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    {
+        let parent = path.parent().ok_or_else(|| "File has no parent directory".to_string())?;
+        Command::new("xdg-open")
+            .arg(parent)
+            .spawn()
+            .map_err(|e| format!("Failed to reveal file: {}", e))?;
+    }
+
+    Ok(())
 }

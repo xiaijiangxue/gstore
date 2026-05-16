@@ -32,6 +32,32 @@ pub fn run() {
                 UNIQUE(repo_id, version, asset_name)
             );",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 2,
+        description: "create view history table",
+        sql: "CREATE TABLE IF NOT EXISTS view_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_id INTEGER NOT NULL,
+                full_name TEXT NOT NULL,
+                owner TEXT NOT NULL,
+                avatar_url TEXT,
+                description TEXT,
+                language TEXT,
+                stars INTEGER DEFAULT 0,
+                html_url TEXT,
+                viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(repo_id)
+            );",
+        kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 3,
+        description: "extend download history with state metadata",
+        sql: "ALTER TABLE download_history ADD COLUMN asset_url TEXT;
+              ALTER TABLE download_history ADD COLUMN status TEXT NOT NULL DEFAULT 'completed';
+              ALTER TABLE download_history ADD COLUMN error_message TEXT;",
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()
@@ -47,6 +73,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             download::download_asset,
             download::cancel_download,
+            download::reveal_download,
             platform::get_platform
         ])
         .run(tauri::generate_context!())

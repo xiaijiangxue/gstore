@@ -110,5 +110,13 @@ export default {
   downloads: {
     title: "Downloads",
     empty: "No downloads yet. Download a release asset to get started.",
+    active: "Active",
+    history: "History",
+    completed: "Completed",
+    failed: "Failed",
+    cancelled: "Cancelled",
+    retry: "Retry",
+    reveal: "Reveal in Folder",
+    clearAll: "Clear History",
   },
 };

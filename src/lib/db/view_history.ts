@@ -24,31 +24,7 @@ export interface ViewRecordInput {
   html_url?: string | null;
 }
 
-let migrationDone = false;
-
-async function ensureTable() {
-  if (migrationDone) return;
-  migrationDone = true;
-  const db = await getDb();
-  await db.execute(
-    `CREATE TABLE IF NOT EXISTS view_history (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      repo_id INTEGER NOT NULL,
-      full_name TEXT NOT NULL,
-      owner TEXT NOT NULL,
-      avatar_url TEXT,
-      description TEXT,
-      language TEXT,
-      stars INTEGER DEFAULT 0,
-      html_url TEXT,
-      viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(repo_id)
-    )`
-  );
-}
-
 export async function addViewRecord(input: ViewRecordInput): Promise<void> {
-  await ensureTable();
   const db = await getDb();
   await db.execute(
     `INSERT OR REPLACE INTO view_history (repo_id, full_name, owner, avatar_url, description, language, stars, html_url)
@@ -67,7 +43,6 @@ export async function addViewRecord(input: ViewRecordInput): Promise<void> {
 }
 
 export async function getViewHistory(): Promise<ViewRecord[]> {
-  await ensureTable();
   const db = await getDb();
   return db.select<ViewRecord[]>(
     "SELECT * FROM view_history ORDER BY viewed_at DESC"
@@ -75,7 +50,6 @@ export async function getViewHistory(): Promise<ViewRecord[]> {
 }
 
 export async function clearViewHistory(): Promise<void> {
-  await ensureTable();
   const db = await getDb();
   await db.execute("DELETE FROM view_history");
 }

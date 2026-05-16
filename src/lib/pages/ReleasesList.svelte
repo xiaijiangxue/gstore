@@ -126,7 +126,7 @@
                 </svg>
                 <span class="text-xs text-green-600 dark:text-green-400 font-medium">{matchingAsset.name} — {t("releases.downloaded")}</span>
               </div>
-            {:else if state?.status === "error"}
+            {:else if state?.status === "failed"}
               <div class="flex items-center gap-2 px-3 py-2 rounded bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-red-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -201,7 +201,7 @@
                 <span class="text-gray-600 dark:text-gray-600">{formatSize(asset.size)}</span>
                 {#if downloadStates.get(asset.browser_download_url)?.status === "downloading"}
                   <DownloadProgress state={downloadStates.get(asset.browser_download_url)!} />
-                {:else if downloadStates.get(asset.browser_download_url)?.status === "error"}
+                {:else if downloadStates.get(asset.browser_download_url)?.status === "failed"}
                   <button
                     onclick={() => retryDownload(asset.browser_download_url, asset.name, release.tag_name)}
                     class="px-2 py-1 bg-red-600 hover:bg-red-500 rounded text-white transition-colors text-xs cursor-pointer"

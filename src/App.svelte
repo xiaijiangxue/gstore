@@ -9,6 +9,7 @@
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
   import { initLocale, getLocale, subscribe } from "./lib/i18n/index";
+  import { initDownloads } from "./lib/stores/downloads";
 
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
@@ -33,6 +34,10 @@
 
   $effect(() => {
     void initLocale();
+  });
+
+  $effect(() => {
+    void initDownloads();
   });
 
   interface ToastMsg {

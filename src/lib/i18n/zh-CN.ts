@@ -110,5 +110,13 @@ export default {
   downloads: {
     title: "下载记录",
     empty: "还没有下载记录，下载一个发布版本即可记录。",
+    active: "进行中",
+    history: "历史记录",
+    completed: "已完成",
+    failed: "失败",
+    cancelled: "已取消",
+    retry: "重试",
+    reveal: "在文件夹中显示",
+    clearAll: "清除历史",
   },
 };
