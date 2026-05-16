@@ -7,6 +7,7 @@
   import DownloadsPage from "./lib/pages/DownloadsPage.svelte";
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import UpdatesPage from "./lib/pages/UpdatesPage.svelte";
+  import DashboardPage from "./lib/pages/DashboardPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
   import { initLocale, getLocale, subscribe, t } from "./lib/i18n/index";
@@ -15,8 +16,9 @@
   import { goBack, setBackHandler } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
   import { getUnreadCount } from "./lib/db/release_inbox";
+  import { getSetting } from "./lib/stores/settings";
 
-  type Tab = "search" | "favorites" | "history" | "trending" | "downloads" | "updates" | "settings";
+  type Tab = "search" | "favorites" | "history" | "trending" | "downloads" | "updates" | "settings" | "dashboard";
 
   let activeTab = $state<Tab>("search");
   let mountedTabs = $state<Record<Tab, boolean>>({
@@ -27,11 +29,13 @@
     downloads: false,
     updates: false,
     settings: false,
+    dashboard: false,
   });
   let localeTick = $state(0);
   let unreadCount = $state(0);
   let updatesRefreshKey = $state(0);
   let historyRefreshKey = $state(0);
+  let dashboardRefreshKey = $state(0);
 
   $effect(() => {
     const unsub = subscribe(() => localeTick++);
@@ -76,6 +80,9 @@
     if (tab === "history") {
       historyRefreshKey++;
     }
+    if (tab === "dashboard") {
+      dashboardRefreshKey++;
+    }
   }
 
   // Keyboard shortcuts
@@ -107,6 +114,10 @@
             e.preventDefault();
             switchTab("trending");
             break;
+          case "7":
+            e.preventDefault();
+            switchTab("dashboard");
+            break;
           case "k":
             e.preventDefault();
             const searchInput = document.querySelector<HTMLInputElement>("input[type='text']");
@@ -124,6 +135,18 @@
   // Initialize persisted theme
   $effect(() => {
     initTheme();
+  });
+
+  // Load default start page
+  $effect(() => {
+    getSetting("defaultTab").then((tab) => {
+      if (tab && tab !== "search") {
+        const timer = window.setTimeout(() => {
+          switchTab(tab as Tab);
+        }, 100);
+        return () => window.clearTimeout(timer);
+      }
+    });
   });
 
   // Check favorited projects for new releases on startup
@@ -192,6 +215,11 @@
     {#if mountedTabs.updates}
       <div class="h-full" class:hidden={activeTab !== "updates"}>
         <UpdatesPage onReadChange={(n) => { unreadCount = n; }} refreshKey={updatesRefreshKey} />
+      </div>
+    {/if}
+    {#if mountedTabs.dashboard}
+      <div class="h-full" class:hidden={activeTab !== "dashboard"}>
+        <DashboardPage refreshKey={dashboardRefreshKey} />
       </div>
     {/if}
   </main>
