@@ -102,6 +102,88 @@
     }
   }
 
+  // Auto-load all pages when switching to timeline view
+  let loadingPages = $state(false);
+  $effect(() => {
+    // Watch viewMode — when it changes to "timeline", load remaining pages
+    if (viewMode === "timeline" && hasMore && !loadingPages) {
+      loadingPages = true;
+      loadAllTimelinePages().finally(() => { loadingPages = false; });
+    }
+  });
+
+  async function loadAllTimelinePages() {
+    let currentPage = page + 1;
+    let more = true;
+    while (more && currentPage <= 4) { // MAX_ROWS=200 / PAGE_SIZE=50 = 4
+      const items = await getInboxEntries(currentPage);
+      if (items.length > 0) {
+        entries = [...entries, ...items];
+        const map: Record<string, boolean> = { ...readMap };
+        for (const item of items) {
+          map[key(item)] = await isEntryRead(item.repo_id, item.tag_name);
+        }
+        readMap = map;
+        page = currentPage;
+        currentPage++;
+      }
+      more = items.length === 50;
+    }
+    hasMore = false;
+  }
+
+  // Weekly grouping for timeline view
+  const groupedByWeek = $derived.by(() => {
+    const groups: { weekLabel: string; entries: InboxEntry[] }[] = [];
+    const weekMap = new Map<string, InboxEntry[]>();
+    const weekStartMap = new Map<string, Date>();
+
+    function getWeekStart(dateStr: string): Date {
+      const d = new Date(dateStr);
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday
+      const monday = new Date(d);
+      monday.setDate(diff);
+      monday.setHours(0, 0, 0, 0);
+      return monday;
+    }
+
+    function formatDate(d: Date): string {
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${months[d.getMonth()]} ${d.getDate()}`;
+    }
+
+    for (const entry of filtered) {
+      const monday = getWeekStart(entry.published_at);
+      const sunday = new Date(monday);
+      sunday.setDate(sunday.getDate() + 6);
+      const label = `${formatDate(monday)} — ${formatDate(sunday)}`;
+      const existing = weekMap.get(label);
+      if (existing) {
+        existing.push(entry);
+      } else {
+        weekMap.set(label, [entry]);
+        weekStartMap.set(label, monday);
+      }
+    }
+
+    const sortedLabels = [...weekMap.keys()].sort((a, b) => {
+      return (weekStartMap.get(b)?.getTime() ?? 0) - (weekStartMap.get(a)?.getTime() ?? 0);
+    });
+
+    for (const label of sortedLabels) {
+      groups.push({ weekLabel: label, entries: weekMap.get(label)! });
+    }
+    return groups;
+  });
+
+  function sourceBadge(source: string): string {
+    if (source === "github") return "GitHub";
+    if (source === "gitlab") return "GitLab";
+    if (source === "gitee") return "Gitee";
+    return source;
+  }
+
   async function loadMore() {
     if (loadingMore || !hasMore) return;
     loadingMore = true;
@@ -324,6 +406,68 @@
         {/if}
       {/if}
     </div>
+  {/if}
+
+  {#if viewMode === "timeline"}
+    {#if loadingPages}
+      <div class="flex-1 flex items-center justify-center">
+        <div class="text-center">
+          <div class="animate-spin w-8 h-8 border-2 border-gray-300 border-t-blue-500 rounded-full mx-auto mb-3"></div>
+          <p class="text-sm text-gray-400">{t("updates.loadingTimeline")}</p>
+        </div>
+      </div>
+    {:else}
+      {#each groupedByWeek as week (week.weekLabel)}
+        <div class="sticky top-0 bg-white dark:bg-gray-950 z-10 py-2 border-b border-gray-200 dark:border-gray-800 mb-2">
+          <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{week.weekLabel}</span>
+        </div>
+        {#each week.entries as entry}
+          <div
+            class="flex items-start gap-2 p-2 rounded-lg transition-colors cursor-pointer mb-1 {isRead(entry) ? '' : 'bg-blue-50 dark:bg-blue-900/5 border border-blue-100 dark:border-blue-900/20'}"
+            onclick={() => handleMarkRead(entry)}
+          >
+            <div class="flex-shrink-0 mt-1">
+              {#if isRead(entry)}
+                <div class="w-2 h-2 rounded-full bg-gray-300 dark:bg-gray-600"></div>
+              {:else}
+                <div class="w-2 h-2 rounded-full bg-blue-500"></div>
+              {/if}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline gap-1.5 flex-wrap">
+                <span class="font-medium text-xs text-gray-900 dark:text-gray-100">{entry.repo_full_name}</span>
+                <span class="text-[11px] text-gray-500 dark:text-gray-400">{entry.tag_name}</span>
+                <span class="text-[10px] px-1 rounded bg-gray-100 dark:bg-gray-800 text-gray-500">{sourceBadge(entry.source)}</span>
+                <span class="text-[11px] text-gray-400 ml-auto">{timeAgo(entry.published_at)}</span>
+              </div>
+              {#if entry.body}
+                <div
+                  onclick={(e) => { e.stopPropagation(); toggleExpand(entry.id); }}
+                  class="{expanded.has(entry.id) ? '' : 'line-clamp-1'} prose prose-xs dark:prose-invert max-w-none mt-0.5 cursor-pointer text-[11px] text-gray-500 dark:text-gray-400"
+                >
+                  {@html expanded.has(entry.id) ? renderMd(entry.body) : renderMd(entry.body.slice(0, 100))}
+                </div>
+                {#if entry.body.length > 100}
+                  <button
+                    onclick={(e) => { e.stopPropagation(); toggleExpand(entry.id); }}
+                    class="text-[10px] text-blue-500 hover:text-blue-400 mt-0.5"
+                  >
+                    {expanded.has(entry.id) ? "Show less" : "Show more"}
+                  </button>
+                {/if}
+              {/if}
+            </div>
+            <button
+              onclick={(e) => { e.stopPropagation(); handleDownload(entry); }}
+              class="flex-shrink-0 px-2 py-0.5 text-[10px] rounded bg-gray-100 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              aria-label={t("updates.download")}
+            >
+              {t("updates.download")}
+            </button>
+          </div>
+        {/each}
+      {/each}
+    {/if}
   {/if}
   {/if}
 </div>

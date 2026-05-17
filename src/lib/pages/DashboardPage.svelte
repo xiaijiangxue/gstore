@@ -17,6 +17,9 @@
     type ActivityEvent,
     type WeeklyActivity,
   } from "../db/analytics";
+  import { computeDigest, type DigestData } from "../stores/digest";
+  import { setSelectedDetailRepo } from "../stores/navigation";
+  import type { Repo, Source } from "../adapters/types";
 
   let { refreshKey = 0 }: { refreshKey?: number } = $props();
 
@@ -27,6 +30,8 @@
   let weeklyActivity = $state<WeeklyActivity[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
+  let digestData = $state<DigestData | null>(null);
+  let digestLoading = $state(false);
 
   const PIE_COLORS_LIGHT = ["#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#EC4899", "#14B8A6", "#F97316"];
   const PIE_COLORS_DARK = ["#60A5FA", "#34D399", "#FBBF24", "#A78BFA", "#F87171", "#F472B6", "#2DD4BF", "#FB923C"];
@@ -63,10 +68,45 @@
     }
   }
 
+  async function fetchDigest() {
+    digestLoading = true;
+    try {
+      digestData = await computeDigest();
+    } catch {
+      // digest is optional; silently ignore errors
+    } finally {
+      digestLoading = false;
+    }
+  }
+
   $effect(() => {
     refreshKey;
     loadAll();
+    fetchDigest();
   });
+
+  function releaseToRepo(r: { repoId: number; repoFullName: string; source: string }): Repo {
+    const parts = r.repoFullName.split("/");
+    return {
+      id: r.repoId,
+      full_name: r.repoFullName,
+      name: parts[1] || r.repoFullName,
+      owner: { login: parts[0] || "", avatar_url: "" },
+      description: null,
+      language: null,
+      stars: 0,
+      forks: 0,
+      open_issues: 0,
+      topics: [],
+      license: null,
+      html_url: `https://${r.source}.com/${r.repoFullName}`,
+      updated_at: "",
+      default_branch: "main",
+      source: r.source as Source,
+      pushed_at: "",
+      created_at: "",
+    } as Repo;
+  }
 
   function timeAgo(dateStr: string): string {
     const now = Date.now();
@@ -178,6 +218,38 @@
               values={weeklyActivity.map(w => w.count)}
             />
           </div>
+        </div>
+      {/if}
+
+      {#if digestData && (digestData.weeklyReleases.length > 0 || digestData.quietRepos.length > 0)}
+        <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-4">
+          <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">{t("dashboard.weekInReview")}</h2>
+          {#if digestData.weeklyReleases.length > 0}
+            <div class="mb-3">
+              <h3 class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">{t("dashboard.thisWeeksReleases")}</h3>
+              {#each digestData.weeklyReleases as release}
+                <button
+                  onclick={() => setSelectedDetailRepo(releaseToRepo(release))}
+                  class="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                >
+                  <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{release.repoFullName}</span>
+                  <span class="text-xs text-gray-500">{release.tagName}</span>
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500">{release.source === "github" ? "GitHub" : release.source === "gitlab" ? "GitLab" : release.source === "gitee" ? "Gitee" : release.source}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+          {#if digestData.quietRepos.length > 0}
+            <div>
+              <h3 class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">{t("dashboard.quietRepos")}</h3>
+              {#each digestData.quietRepos as repo}
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-gray-700 dark:text-gray-300">
+                  <span class="font-medium">{repo.repoFullName}</span>
+                  <span class="text-xs text-gray-400">{t("dashboard.noReleaseDays", { d: repo.daysSinceLastRelease })}</span>
+                </div>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
 
