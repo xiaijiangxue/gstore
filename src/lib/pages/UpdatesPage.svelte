@@ -12,6 +12,8 @@
   import MarkdownIt from "markdown-it";
   import { refreshInbox } from "../updateInbox";
   import { subscribe as subscribeFavorites, loadFavorites } from "../stores/favorites";
+  import { computeDigest, fetchStarDelta, type DigestData, type WeeklyRelease } from "../stores/digest";
+  import { setSelectedDetailRepo } from "../stores/navigation";
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -29,6 +31,10 @@
   let filtering = $state(false);
   let currentPlatform = $state<Platform>("macos");
   let viewMode = $state<"list" | "timeline" | "digest">("list");
+  let digestData = $state<DigestData | null>(null);
+  let digestLoading = $state(false);
+  let starDeltas = $state<Record<number, number>>({});
+  let starDeltasLoading = $state(false);
 
   onMount(() => {
     getPlatform().then((p) => { currentPlatform = p; });
@@ -104,11 +110,40 @@
 
   // Auto-load all pages when switching to timeline view
   let loadingPages = $state(false);
+  let digestFetched = $state(false);
   $effect(() => {
     // Watch viewMode — when it changes to "timeline", load remaining pages
     if (viewMode === "timeline" && hasMore && !loadingPages) {
       loadingPages = true;
       loadAllTimelinePages().finally(() => { loadingPages = false; });
+    }
+  });
+
+  // When switching to digest view, compute digest once
+  $effect(() => {
+    if (viewMode === "digest" && !digestFetched) {
+      digestLoading = true;
+      computeDigest()
+        .then((data) => {
+          digestData = data;
+          digestFetched = true;
+          // Then fetch star deltas
+          if (data.weeklyReleases.length > 0) {
+            starDeltasLoading = true;
+            const deltas: Record<number, number> = {};
+            const promises = data.weeklyReleases.map((r) => {
+              const [owner, repo] = r.repoFullName.split("/");
+              return fetchStarDelta(r.repoId, owner, repo, r.source)
+                .then((delta) => { if (delta !== null) deltas[r.repoId] = delta; })
+                .catch(() => {});
+            });
+            Promise.all(promises).then(() => {
+              starDeltas = deltas;
+              starDeltasLoading = false;
+            });
+          }
+        })
+        .finally(() => { digestLoading = false; });
     }
   });
 
@@ -314,7 +349,7 @@
   <div class="flex gap-1.5 mb-4">
     {#each ["list", "timeline", "digest"] as mode}
       <button
-        onclick={() => { viewMode = mode; }}
+        onclick={() => { viewMode = mode as "list" | "timeline" | "digest"; }}
         class="px-2.5 py-1 text-xs rounded-full transition-colors {viewMode === mode ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}"
       >
         {mode === "list" ? t("updates.viewList") : mode === "timeline" ? t("updates.viewTimeline") : t("updates.viewDigest")}
@@ -467,6 +502,67 @@
           </div>
         {/each}
       {/each}
+    {/if}
+  {/if}
+
+  {#if viewMode === "digest"}
+    {#if digestLoading}
+      <div class="flex-1 flex items-center justify-center">
+        <div class="animate-spin w-8 h-8 border-2 border-gray-300 border-t-blue-500 rounded-full mx-auto mb-3"></div>
+      </div>
+    {:else if !digestData || (digestData.weeklyReleases.length === 0 && digestData.quietRepos.length === 0)}
+      <EmptyState message={t("updates.empty")} />
+    {:else}
+      {#if digestData.weeklyReleases.length > 0}
+        <div class="mb-4">
+          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t("dashboard.thisWeeksReleases")}</h3>
+          <div class="space-y-1.5">
+            {#each digestData.weeklyReleases as release}
+              <div
+                class="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer"
+                onclick={() => {
+                  const [o, r] = release.repoFullName.split("/");
+                  setSelectedDetailRepo({
+                    id: release.repoId, full_name: release.repoFullName, name: r || "",
+                    owner: { login: o || "" }, description: "", language: null,
+                    stars: 0, forks: 0, open_issues: 0,
+                    html_url: "", source: release.source,
+                    default_branch: "main", topics: [], license: null,
+                    pushed_at: "", updated_at: "", created_at: "",
+                  } as any);
+                }}
+              >
+                <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{release.repoFullName}</span>
+                <span class="text-xs text-gray-500">{release.tagName}</span>
+                <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500">
+                  {release.source === "github" ? "GitHub" : release.source === "gitlab" ? "GitLab" : release.source === "gitee" ? "Gitee" : release.source}
+                </span>
+                <span class="text-xs text-gray-400 ml-auto">{timeAgo(release.publishedAt)}</span>
+                {#if starDeltas[release.repoId] !== undefined}
+                  <span class="text-xs {starDeltas[release.repoId] >= 0 ? 'text-green-500' : 'text-red-500'}">
+                    {starDeltas[release.repoId] >= 0 ? "+" : ""}{starDeltas[release.repoId]}
+                  </span>
+                {:else if starDeltasLoading}
+                  <span class="text-xs text-gray-300 animate-pulse">...</span>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
+      {#if digestData.quietRepos.length > 0}
+        <div class="mb-4">
+          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t("dashboard.quietRepos")}</h3>
+          <div class="space-y-1">
+            {#each digestData.quietRepos as repo}
+              <div class="flex items-center gap-2 px-2.5 py-1.5 text-sm text-gray-700 dark:text-gray-300">
+                <span class="font-medium">{repo.repoFullName}</span>
+                <span class="text-xs text-gray-400">{t("dashboard.noReleaseDays", { d: repo.daysSinceLastRelease })}</span>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
     {/if}
   {/if}
   {/if}

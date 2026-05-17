@@ -57,3 +57,23 @@ export async function computeDigest(refresh: boolean = false): Promise<DigestDat
 export function clearDigestCache() {
   cachedDigest = null;
 }
+
+export async function fetchStarDelta(
+  repoId: number,
+  owner: string,
+  repoName: string,
+  source: string
+): Promise<number | null> {
+  try {
+    const { getAdapter } = await import("../adapters/index");
+    const { loadFavorites } = await import("../stores/favorites");
+    const favorites = await loadFavorites();
+    const fav = favorites.find((f) => f.repo_id === repoId);
+    const storedStars = fav?.stars ?? 0;
+
+    const repo = await getAdapter(source as any).getRepo(owner, repoName);
+    return repo.stars - storedStars;
+  } catch {
+    return null;
+  }
+}
