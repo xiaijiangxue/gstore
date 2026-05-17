@@ -28,6 +28,7 @@
   let platformFilter = $state<"all" | Platform>("all");
   let filtering = $state(false);
   let currentPlatform = $state<Platform>("macos");
+  let viewMode = $state<"list" | "timeline" | "digest">("list");
 
   onMount(() => {
     getPlatform().then((p) => { currentPlatform = p; });
@@ -229,6 +230,17 @@
   </div>
 
   <div class="flex gap-1.5 mb-4">
+    {#each ["list", "timeline", "digest"] as mode}
+      <button
+        onclick={() => { viewMode = mode; }}
+        class="px-2.5 py-1 text-xs rounded-full transition-colors {viewMode === mode ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}"
+      >
+        {mode === "list" ? t("updates.viewList") : mode === "timeline" ? t("updates.viewTimeline") : t("updates.viewDigest")}
+      </button>
+    {/each}
+  </div>
+
+  <div class="flex gap-1.5 mb-4">
     {#each filters as f}
       <button
         onclick={() => { platformFilter = f.id; }}
@@ -251,6 +263,7 @@
   {:else if filtered.length === 0}
     <EmptyState message={t("updates.empty")} />
   {:else}
+    {#if viewMode === "list"}
     <div class="space-y-2">
       {#each filtered as entry}
         <div
@@ -311,5 +324,6 @@
         {/if}
       {/if}
     </div>
+  {/if}
   {/if}
 </div>

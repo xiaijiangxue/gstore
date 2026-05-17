@@ -194,6 +194,10 @@ export default {
     eventDownload: "下载了",
     eventView: "浏览了",
     refresh: "刷新",
+    weekInReview: "本周回顾",
+    thisWeeksReleases: "本周发布",
+    quietRepos: "静默仓库",
+    noReleaseDays: "已 {d} 天无发布",
   },
   updates: {
     title: "更新",
@@ -211,5 +215,10 @@ export default {
     hoursAgo: "{h} 小时前",
     daysAgo: "{d} 天前",
     monthsAgo: "{mo} 个月前",
+    viewList: "列表",
+    viewTimeline: "时间线",
+    viewDigest: "摘要",
+    starChange: "本周增加 {count} 星",
+    loadingTimeline: "正在加载所有版本...",
   },
 };

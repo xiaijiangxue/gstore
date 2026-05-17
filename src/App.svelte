@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Repo } from "./lib/adapters/types";
   import Sidebar from "./lib/components/Sidebar.svelte";
   import SearchPage from "./lib/pages/SearchPage.svelte";
   import FavoritesPage from "./lib/pages/FavoritesPage.svelte";
@@ -8,12 +9,13 @@
   import SettingsPage from "./lib/pages/SettingsPage.svelte";
   import UpdatesPage from "./lib/pages/UpdatesPage.svelte";
   import DashboardPage from "./lib/pages/DashboardPage.svelte";
+  import DetailPage from "./lib/pages/DetailPage.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { initTheme } from "./lib/stores/theme";
   import { initLocale, getLocale, subscribe, t } from "./lib/i18n/index";
   import { initDownloads } from "./lib/stores/downloads";
 
-  import { goBack, setBackHandler } from "./lib/stores/navigation";
+  import { goBack, setBackHandler, selectedDetailRepo, clearSelectedDetailRepo } from "./lib/stores/navigation";
   import { checkForUpdates } from "./lib/updateChecker";
   import { getUnreadCount } from "./lib/db/release_inbox";
   import { getSetting } from "./lib/stores/settings";
@@ -36,6 +38,22 @@
   let updatesRefreshKey = $state(0);
   let historyRefreshKey = $state(0);
   let dashboardRefreshKey = $state(0);
+  let detailRepo = $state<Repo | null>(null);
+
+  $effect(() => {
+    const unsub = selectedDetailRepo.subscribe((val) => {
+      detailRepo = val;
+    });
+    return unsub;
+  });
+
+  $effect(() => {
+    if (detailRepo) {
+      setBackHandler(clearSelectedDetailRepo);
+    } else {
+      setBackHandler(null);
+    }
+  });
 
   $effect(() => {
     const unsub = subscribe(() => localeTick++);
@@ -181,48 +199,56 @@
 {#key localeTick}
   <Sidebar {activeTab} {unreadCount} onTabChange={switchTab} />
 
-  <main class="flex-1 min-w-0 overflow-hidden">
-    {#if mountedTabs.search}
-      <div class="h-full" class:hidden={activeTab !== "search"}>
-        <SearchPage />
+  <div class="flex-1 min-w-0 relative">
+    <main class="h-full overflow-hidden">
+      {#if mountedTabs.search}
+        <div class="h-full" class:hidden={activeTab !== "search"}>
+          <SearchPage />
+        </div>
+      {/if}
+      {#if mountedTabs.favorites}
+        <div class="h-full" class:hidden={activeTab !== "favorites"}>
+          <FavoritesPage />
+        </div>
+      {/if}
+      {#if mountedTabs.trending}
+        <div class="h-full" class:hidden={activeTab !== "trending"}>
+          <TrendingPage />
+        </div>
+      {/if}
+      {#if mountedTabs.downloads}
+        <div class="h-full" class:hidden={activeTab !== "downloads"}>
+          <DownloadsPage />
+        </div>
+      {/if}
+      {#if mountedTabs.history}
+        <div class="h-full" class:hidden={activeTab !== "history"}>
+          <HistoryPage refreshKey={historyRefreshKey} />
+        </div>
+      {/if}
+      {#if mountedTabs.settings}
+        <div class="h-full" class:hidden={activeTab !== "settings"}>
+          <SettingsPage />
+        </div>
+      {/if}
+      {#if mountedTabs.updates}
+        <div class="h-full" class:hidden={activeTab !== "updates"}>
+          <UpdatesPage onReadChange={(n) => { unreadCount = n; }} refreshKey={updatesRefreshKey} />
+        </div>
+      {/if}
+      {#if mountedTabs.dashboard}
+        <div class="h-full" class:hidden={activeTab !== "dashboard"}>
+          <DashboardPage refreshKey={dashboardRefreshKey} />
+        </div>
+      {/if}
+    </main>
+
+    {#if detailRepo}
+      <div class="absolute inset-0 z-30 bg-white dark:bg-gray-950 overflow-hidden">
+        <DetailPage repo={detailRepo} onBack={clearSelectedDetailRepo} />
       </div>
     {/if}
-    {#if mountedTabs.favorites}
-      <div class="h-full" class:hidden={activeTab !== "favorites"}>
-        <FavoritesPage />
-      </div>
-    {/if}
-    {#if mountedTabs.trending}
-      <div class="h-full" class:hidden={activeTab !== "trending"}>
-        <TrendingPage />
-      </div>
-    {/if}
-    {#if mountedTabs.downloads}
-      <div class="h-full" class:hidden={activeTab !== "downloads"}>
-        <DownloadsPage />
-      </div>
-    {/if}
-    {#if mountedTabs.history}
-      <div class="h-full" class:hidden={activeTab !== "history"}>
-        <HistoryPage refreshKey={historyRefreshKey} />
-      </div>
-    {/if}
-    {#if mountedTabs.settings}
-      <div class="h-full" class:hidden={activeTab !== "settings"}>
-        <SettingsPage />
-      </div>
-    {/if}
-    {#if mountedTabs.updates}
-      <div class="h-full" class:hidden={activeTab !== "updates"}>
-        <UpdatesPage onReadChange={(n) => { unreadCount = n; }} refreshKey={updatesRefreshKey} />
-      </div>
-    {/if}
-    {#if mountedTabs.dashboard}
-      <div class="h-full" class:hidden={activeTab !== "dashboard"}>
-        <DashboardPage refreshKey={dashboardRefreshKey} />
-      </div>
-    {/if}
-  </main>
+  </div>
 {/key}
 </div>
 

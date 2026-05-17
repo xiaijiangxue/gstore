@@ -194,6 +194,10 @@ export default {
     eventDownload: "Downloaded",
     eventView: "Viewed",
     refresh: "Refresh",
+    weekInReview: "Week in Review",
+    thisWeeksReleases: "This week's releases",
+    quietRepos: "Quiet repos",
+    noReleaseDays: "No release for {d} days",
   },
   updates: {
     title: "Updates",
@@ -211,5 +215,10 @@ export default {
     hoursAgo: "{h}h ago",
     daysAgo: "{d}d ago",
     monthsAgo: "{mo}mo ago",
+    viewList: "List",
+    viewTimeline: "Timeline",
+    viewDigest: "Digest",
+    starChange: "+{count} stars this week",
+    loadingTimeline: "Loading all releases...",
   },
 };
