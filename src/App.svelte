@@ -181,7 +181,7 @@
 {#key localeTick}
   <Sidebar {activeTab} {unreadCount} onTabChange={switchTab} />
 
-  <main class="flex-1 overflow-hidden">
+  <main class="flex-1 min-w-0 overflow-hidden">
     {#if mountedTabs.search}
       <div class="h-full" class:hidden={activeTab !== "search"}>
         <SearchPage />
