@@ -11,8 +11,11 @@
   import { t } from "../i18n/index";
   import { setBackHandler } from "../stores/navigation";
   import { loadFavorites, subscribe as subscribeFavorites, toggleFavorite as toggleFavoriteStore } from "../stores/favorites";
+  import DiscoverOverlay from "./DiscoverOverlay.svelte";
 
   let activeSource = $state<Source>("github");
+  let showDiscoverOverlay = $state(false);
+  let discoverWasActive = $state(false);
   let query = $state("");
   let results = $state<Repo[]>([]);
   let loading = $state(false);
@@ -156,6 +159,10 @@
   function backToList() {
     selectedRepo = null;
     setBackHandler(null);
+    // Restore discover overlay if it was active
+    if (discoverWasActive) {
+      showDiscoverOverlay = true;
+    }
   }
 
   function selectSuggestion(record: ViewRecord) {
@@ -438,5 +445,37 @@
         </div>
       {/if}
     </div>
+  {/if}
+
+  <!-- Discover FAB -->
+  {#if !selectedRepo}
+    <button
+      onclick={() => showDiscoverOverlay = !showDiscoverOverlay}
+      class="fixed bottom-6 right-6 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-lg hover:shadow-xl transition-all opacity-80 hover:opacity-100"
+      aria-label={t("discover.fabTooltip")}
+      title={t("discover.fabTooltip")}
+    >
+      {#if showDiscoverOverlay}
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      {:else}
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      {/if}
+    </button>
+  {/if}
+
+  <!-- Discover Overlay -->
+  {#if showDiscoverOverlay && !selectedRepo}
+    <DiscoverOverlay
+      onClose={() => { showDiscoverOverlay = false; discoverWasActive = false; }}
+      onRequestDetail={(repo) => {
+        discoverWasActive = true;
+        showDiscoverOverlay = false;
+        selectRepo(repo);
+      }}
+    />
   {/if}
 </div>
