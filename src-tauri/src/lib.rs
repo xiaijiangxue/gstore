@@ -152,6 +152,23 @@ pub fn run() {
             DROP TABLE release_reads;
             ALTER TABLE release_reads_new RENAME TO release_reads;",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 6,
+        description: "create tags and favorite_tags tables",
+        sql: "CREATE TABLE IF NOT EXISTS tags (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                color TEXT NOT NULL DEFAULT '#3B82F6',
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS favorite_tags (
+                favorite_id INTEGER NOT NULL,
+                tag_id INTEGER NOT NULL,
+                PRIMARY KEY (favorite_id, tag_id)
+            );",
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

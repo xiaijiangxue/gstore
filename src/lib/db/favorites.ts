@@ -50,9 +50,17 @@ export async function addFavorite(input: FavoriteInput): Promise<void> {
 export async function removeFavorite(repoId: number, source?: string): Promise<void> {
   const db = await getDb();
   if (source) {
+    await db.execute(
+      "DELETE FROM favorite_tags WHERE favorite_id IN (SELECT id FROM favorites WHERE repo_id = $1 AND source = $2)",
+      [repoId, source]
+    );
     await db.execute("DELETE FROM favorites WHERE repo_id = $1 AND source = $2", [repoId, source]);
     await removeInboxForRepo(repoId, source);
   } else {
+    await db.execute(
+      "DELETE FROM favorite_tags WHERE favorite_id IN (SELECT id FROM favorites WHERE repo_id = $1)",
+      [repoId]
+    );
     await db.execute("DELETE FROM favorites WHERE repo_id = $1", [repoId]);
     await removeInboxForRepo(repoId);
   }
