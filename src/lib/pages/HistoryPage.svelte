@@ -117,12 +117,17 @@
     void refreshHistory(1);
   }
 
-  async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string; source?: string }) {
-    const isNowFav = await toggleFavorite(repo.id, {
-      full_name: repo.full_name,
-      owner: repo.owner,
-    }, repo.source || "github");
-    favMap = { ...favMap, [repo.id]: isNowFav };
+  async function handleToggleFavorite(record: ViewRecord) {
+    const isNowFav = await toggleFavorite(record.repo_id, {
+      full_name: record.full_name,
+      owner: record.owner,
+      avatar_url: record.avatar_url || undefined,
+      description: record.description || undefined,
+      language: record.language || undefined,
+      stars: record.stars,
+      html_url: record.html_url || undefined,
+    }, record.source || "github");
+    favMap = { ...favMap, [record.repo_id]: isNowFav };
   }
 
   async function handleClearHistory() {
@@ -180,7 +185,7 @@
                 source: record.source || "github",
               } as any}
               isFavorite={favMap[record.repo_id] ?? false}
-              onToggleFavorite={() => handleToggleFavorite({ id: record.repo_id, full_name: record.full_name, owner: record.owner, source: record.source })}
+              onToggleFavorite={() => handleToggleFavorite(record)}
               onSelect={() => openDetail(record)}
             />
           {/each}

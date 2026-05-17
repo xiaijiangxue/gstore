@@ -316,13 +316,18 @@
     }
   }
 
-  async function handleToggleFavorite(repo: { id: number; full_name: string; owner: string; source?: string }) {
-    const isNowFav = await toggleFavorite(repo.id, {
-      full_name: repo.full_name,
-      owner: repo.owner,
-    }, repo.source);
+  async function handleToggleFavorite(fav: Favorite) {
+    const isNowFav = await toggleFavorite(fav.repo_id, {
+      full_name: fav.full_name,
+      owner: fav.owner,
+      avatar_url: fav.avatar_url || undefined,
+      description: fav.description || undefined,
+      language: fav.language || undefined,
+      stars: fav.stars,
+      html_url: fav.html_url || undefined,
+    }, fav.source);
     if (!isNowFav) {
-      favorites = favorites.filter((f) => f.repo_id !== repo.id);
+      favorites = favorites.filter((f) => f.repo_id !== fav.repo_id);
     }
   }
 
@@ -471,7 +476,7 @@
                     source: fav.source || "github",
                   } as any}
                   isFavorite={true}
-                  onToggleFavorite={() => handleToggleFavorite({ id: fav.repo_id, full_name: fav.full_name, owner: fav.owner, source: fav.source })}
+                  onToggleFavorite={() => handleToggleFavorite(fav)}
                   onSelect={() => openDetail(fav)}
                 />
                 <!-- Tags row -->
