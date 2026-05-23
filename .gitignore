@@ -27,4 +27,8 @@ dist-ssr
 target/
 
 # Claude Code
+.claude/
 .claude/worktrees/
+
+# Local tool config
+.mcp.json

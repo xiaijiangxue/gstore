@@ -6,7 +6,7 @@
   import { getPlatform, type Platform } from "../platform";
   import { findAssetForPlatform } from "../releases";
   import { getAdapter } from "../adapters/index";
-  import { t } from "../i18n/index";
+  import { t, getLocale } from "../i18n/index";
   import EmptyState from "./EmptyState.svelte";
   import LoadingSkeleton from "./LoadingSkeleton.svelte";
   import MarkdownIt from "markdown-it";
@@ -184,8 +184,9 @@
     }
 
     function formatDate(d: Date): string {
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      return `${months[d.getMonth()]} ${d.getDate()}`;
+      const locale = getLocale();
+      const fmt = new Intl.DateTimeFormat(locale === "zh-CN" ? "zh-CN" : "en-US", { month: "short", day: "numeric" });
+      return fmt.format(d);
     }
 
     for (const entry of filtered) {
@@ -300,7 +301,19 @@
   const filtered = $derived(
     platformFilter === "all"
       ? entries
-      : entries
+      : entries.filter((e) => e.source === platformFilter)
+  );
+
+  const filteredWeeklyReleases = $derived(
+    platformFilter === "all"
+      ? (digestData?.weeklyReleases ?? [])
+      : (digestData?.weeklyReleases ?? []).filter((r) => r.source === platformFilter)
+  );
+
+  const filteredQuietRepos = $derived(
+    platformFilter === "all"
+      ? (digestData?.quietRepos ?? [])
+      : (digestData?.quietRepos ?? []).filter((r) => r.source === platformFilter)
   );
 
   function timeAgo(dateStr: string): string {
@@ -510,14 +523,14 @@
       <div class="flex-1 flex items-center justify-center">
         <div class="animate-spin w-8 h-8 border-2 border-gray-300 border-t-blue-500 rounded-full mx-auto mb-3"></div>
       </div>
-    {:else if !digestData || (digestData.weeklyReleases.length === 0 && digestData.quietRepos.length === 0)}
+    {:else if filteredWeeklyReleases.length === 0 && filteredQuietRepos.length === 0}
       <EmptyState message={t("updates.empty")} />
     {:else}
-      {#if digestData.weeklyReleases.length > 0}
+      {#if filteredWeeklyReleases.length > 0}
         <div class="mb-4">
           <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t("dashboard.thisWeeksReleases")}</h3>
           <div class="space-y-1.5">
-            {#each digestData.weeklyReleases as release}
+            {#each filteredWeeklyReleases as release}
               <div
                 class="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer"
                 onclick={() => {
@@ -540,7 +553,7 @@
                 <span class="text-xs text-gray-400 ml-auto">{timeAgo(release.publishedAt)}</span>
                 {#if starDeltas[release.repoId] !== undefined}
                   <span class="text-xs {starDeltas[release.repoId] >= 0 ? 'text-green-500' : 'text-red-500'}">
-                    {starDeltas[release.repoId] >= 0 ? "+" : ""}{starDeltas[release.repoId]}
+                    {starDeltas[release.repoId] >= 0 ? t("updates.starChange", { count: starDeltas[release.repoId] }) : t("updates.starChangeNegative", { count: -starDeltas[release.repoId] })}
                   </span>
                 {:else if starDeltasLoading}
                   <span class="text-xs text-gray-300 animate-pulse">...</span>
@@ -550,11 +563,11 @@
           </div>
         </div>
       {/if}
-      {#if digestData.quietRepos.length > 0}
+      {#if filteredQuietRepos.length > 0}
         <div class="mb-4">
           <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t("dashboard.quietRepos")}</h3>
           <div class="space-y-1">
-            {#each digestData.quietRepos as repo}
+            {#each filteredQuietRepos as repo}
               <div class="flex items-center gap-2 px-2.5 py-1.5 text-sm text-gray-700 dark:text-gray-300">
                 <span class="font-medium">{repo.repoFullName}</span>
                 <span class="text-xs text-gray-400">{t("dashboard.noReleaseDays", { d: repo.daysSinceLastRelease })}</span>

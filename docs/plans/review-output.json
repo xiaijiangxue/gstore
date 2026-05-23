@@ -1,0 +1,182 @@
+{
+  "reviewer": "ce-design-lens-reviewer",
+  "findings": [
+    {
+      "title": "Contradictory cascade delete strategy between U1 and U9",
+      "severity": "P1",
+      "section": "U1 (Line 120-125) vs U9 (Line 422-429)",
+      "why_it_matters": "U1 defines `ON DELETE CASCADE` on foreign keys in the migration DDL, but U9 proposes manual app-level deletion. If CASCADE works (because PRAGMA foreign_keys is on), U9 is redundant and U1's CASCADE makes it bug-free already. If CASCADE doesn't work, the DDL in U1 is misleading and the plan should not claim CASCADE at all. The plan cannot have both strategies active simultaneously without one being dead code or the other being a no-op. This split will confuse implementers and may lead to the manual deletion code being written on top of CASCADE, producing double-deletes (first by CASCADE, then attempting DELETE which is harmless but indicates confusion), or vice versa where neither works.",
+      "finding_type": "error",
+      "autofix_class": "manual",
+      "suggested_fix": "Pick one strategy and commit to it. Option A: Check if `tauri-plugin-sql` enables foreign keys by default (many SQLite wrappers set `PRAGMA foreign_keys = ON` at connection time). If it does, keep the `ON DELETE CASCADE` DDL in U1 and remove U9 entirely — the cascade is automatic. Option B: If foreign keys are not guaranteed enabled, remove `ON DELETE CASCADE` from the DDL in U1, replace with `REFERENCES favorites(id)` (no CASCADE), and keep U9 as the sole cleanup mechanism. Add an implementation note confirming which path was chosen.",
+      "confidence": 75,
+      "evidence": [
+        "U1 migration DDL: `favorite_id INTEGER NOT NULL REFERENCES favorites(id) ON DELETE CASCADE`",
+        "U1 comment: '外键需要注意 SQLite 默认外键关闭，tauri-plugin-sql 需确认开启'",
+        "U9 approach: 'DELETE FROM favorite_tags WHERE favorite_id = ?' before deleting from favorites",
+        "No decision recorded in 'Resolved During Planning' section about which strategy was chosen"
+      ]
+    },
+    {
+      "title": "batchSetTagsForFavorite uses N+1 anti-pattern",
+      "severity": "P1",
+      "section": "U2 (Line 162)",
+      "why_it_matters": "The plan specifies batchSetTagsForFavorite as 'traverse favoriteIds, call setTagsForFavorite for each'. This means for N favorites, it executes N separate DELETE queries and N*M separate INSERT queries. As the favorites list grows, this becomes O(N*M) round trips to SQLite. For a user with 50 favorites and 3 tags each, that is 50 DELETE + 150 INSERT = 200 individual database calls. A single `DELETE FROM favorite_tags WHERE favorite_id IN (?,?,...)` followed by a bulk INSERT using a single multi-row statement would be 1-2 calls total. The N+1 pattern is a well-known database anti-pattern and will become a performance bottleneck.",
+      "finding_type": "error",
+      "autofix_class": "manual",
+      "suggested_fix": "Replace the loop with: `DELETE FROM favorite_tags WHERE favorite_id IN ($1,$2,...)` using parameter expansion for the IDs, then a single multi-row `INSERT INTO favorite_tags (favorite_id, tag_id) VALUES ($1,$2),($3,$4),...` (or multiple parallel executes if tauri-plugin-sql does not support multi-row INSERT). This reduces the complexity from O(N*M) to O(1) round trips. The implementation note about SQL parameter expansion from 'Deferred to Implementation' already applies here.",
+      "confidence": 100,
+      "evidence": [
+        "U2 approach: '遍历 favoriteIds，逐个调用 setTagsForFavorite'",
+        "setTagsForFavorite approach: 'DELETE FROM favorite_tags WHERE favorite_id = ?' then INSERT each tagId",
+        "Result: N DELETE + N*M INSERT operations for batch with N favorites and M tags"
+      ]
+    },
+    {
+      "title": "Synthetic auto-increment PK on many-to-many junction table",
+      "severity": "P2",
+      "section": "U1 (Line 118-123)",
+      "why_it_matters": "The `favorite_tags` junction table has `id INTEGER PRIMARY KEY AUTOINCREMENT` plus a separate `UNIQUE(favorite_id, tag_id)` constraint. For many-to-many junction tables, the composite primary key `PRIMARY KEY (favorite_id, tag_id)` is the standard pattern. The synthetic PK adds: (a) an extra 8-byte column on every row, (b) an automatic unique index on `id` that is never queried, and (c) the UNIQUE constraint on (favorite_id, tag_id) creates a second B-tree index, doubling write overhead on this already write-heavy table. The only reason to keep it would be if external tools or ORMs require a single-column PK, which is not the case here.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "Remove `id INTEGER PRIMARY KEY AUTOINCREMENT` and change the table definition to use a composite primary key: `CREATE TABLE IF NOT EXISTS favorite_tags (favorite_id INTEGER NOT NULL REFERENCES favorites(id) ON DELETE CASCADE, tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE, PRIMARY KEY (favorite_id, tag_id))`. This eliminates the extra index, saves storage, and prevents duplicate rows at the schema level.",
+      "confidence": 75,
+      "evidence": [
+        "U1 favorite_tags DDL includes both `id INTEGER PRIMARY KEY AUTOINCREMENT` and `UNIQUE(favorite_id, tag_id)`",
+        "All queries against favorite_tags use (favorite_id, tag_id) pairs, never the `id` column",
+        "Standard database design practice: junction tables use composite PKs"
+      ]
+    },
+    {
+      "title": "mergeTag UNIQUE constraint handling is incomplete",
+      "severity": "P2",
+      "section": "U2 (Line 159)",
+      "why_it_matters": "The primary mergeTag approach described is `UPDATE favorite_tags SET tag_id = $1 WHERE tag_id = $2`. This will fail with a UNIQUE constraint violation if a favorite already has BOTH the source AND target tags assigned (e.g., favorite already has 'good-first-issue' and 'beginner-friendly', and user merges 'beginner-friendly' into 'good-first-issue' — the UPDATE tries to create a duplicate). The plan mentions 'INSERT OR IGNORE' as an alternative approach in parentheses but does not commit to it, leaving the implementer with a broken primary approach.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "Replace the UPDATE approach with a three-step process: (1) `DELETE FROM favorite_tags WHERE tag_id = $2`, (2) `INSERT OR IGNORE INTO favorite_tags (favorite_id, tag_id) SELECT ft.favorite_id, $1 FROM favorite_tags ft WHERE ft.tag_id = $2` (but step 1 already deleted them, so use a temporary table or two-pass). Better: `INSERT OR IGNORE INTO favorite_tags (favorite_id, tag_id) SELECT favorite_id, $1 FROM favorite_tags WHERE tag_id = $2` then `DELETE FROM favorite_tags WHERE tag_id = $2`. This handles the UNIQUE conflict correctly by inserting first (skipping duplicates) and deleting second.",
+      "confidence": 75,
+      "evidence": [
+        "U2 mergeTag approach: 'UPDATE favorite_tags SET tag_id = $1 WHERE tag_id = $2' — breaks on duplicate (favorite_id, target_tag_id)",
+        "Plan acknowledges this: '处理 UNIQUE 冲突用 INSERT OR IGNORE...或 ON CONFLICT DO NOTHING' — but only as parenthetical alternative"
+      ]
+    },
+    {
+      "title": "Missing loading, empty, and error states in UI components",
+      "severity": "P2",
+      "section": "U4 (Line 234-247), U5 (Line 280-293)",
+      "why_it_matters": "U4 (TagManagerModal) and U5 (TagSelector) specify CRUD operations but include no description of loading state during DB operations, empty state when no tags exist, or error handling when DB operations fail. The plan mentions 'toast 提醒' in the system impact section but does not specify this in the individual U4/U5 approaches. Without specified loading states, the modal may appear frozen during DB operations. Without empty states, a user with no tags sees a confusing blank area. This is a design gap that will lead to inconsistent implementation or user confusion.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "Add to U4 and U5: (a) loading spinner overlay during create/update/delete DB operations, (b) empty state text in TagManagerModal when no tags exist ('No tags yet. Create one above.'), (c) TagSelector empty state when search returns no results ('No tags match \"{query}\"'), (d) error toast for DB failures (e.g., UNIQUE violation when creating duplicate tag name, network/DB errors). Wrap DB operations in try/catch and surface errors via a toast pattern consistent with existing app patterns.",
+      "confidence": 75,
+      "evidence": [
+        "U4 approach (§段落 234-247) — no mention of loading/error/empty states",
+        "U5 approach (§段落 280-293) — no mention of loading/error/empty states",
+        "System impact: '标签操作失败应有 toast 提醒' — but this is disconnected from U4/U5 implementation specs"
+      ]
+    },
+    {
+      "title": "Tag pill color contrast insufficient for multiple preset colors",
+      "severity": "P2",
+      "section": "R7 (Line 31), U6 (Line 324-326)",
+      "why_it_matters": "The plan specifies `color: {color}` as the pill text color with a `{color}33` (20% opacity) background. Several preset colors fail WCAG AA contrast ratio (4.5:1) against white backgrounds: amber #F59E0B (contrast ratio ~1.8:1), green #10B981 (~2.3:1), cyan #06B6D4 (~2.5:1), orange #F97316 (~2.8:1). The plan does not mention dark theme adaptation at all, where the same colors would need different treatment. Tags will be illegible for users, especially in the common amber/green presets.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "For light mode, use text colors that pass WCAG AA: either darken the preset colors for text (e.g., amber #92400E, green #065F46, cyan #155E75) or compute a text color based on luminance (white text on dark backgrounds, dark text on light backgrounds). For dark mode, lighten the background opacity (e.g., 30% instead of 20%) and use white or light versions. Add a `getPillStyle(color)` utility function that encapsulates this logic and adapts to the current theme.",
+      "confidence": 75,
+      "evidence": [
+        "R7: '标签 pill 用 tag.color 20% 透明背景 + 深色文字'",
+        "U6: `style=\"background-color: {color}33; color: {color}\"`",
+        "Preset colors include amber #F59E0B, green #10B981, cyan #06B6D4 — all fail WCAG AA at 4.5:1 against white"
+      ]
+    },
+    {
+      "title": "Removing a favorite uses repo_id instead of primary key id",
+      "severity": "P2",
+      "section": "U9 (Line 425-428)",
+      "why_it_matters": "The plan's U9 approach suggests deleting favorite_tags by `favorite_id` that it first selects using `repo_id + source`. However, the existing `removeFavorite` in favorites.ts (line 50-58) does NOT select `id` first — it directly deletes `WHERE repo_id = $1`. The plan proposes adding a SELECT before the DELETE, which changes the function's behavior from a single query to three queries (SELECT + DELETE_ft + DELETE_f). Worse, if the favorites table has duplicate repo_ids with different sources (unlikely but the schema allows it since (repo_id, source) is not unique — there's no UNIQUE constraint on favorites), the SELECT could return multiple ids.",
+      "finding_type": "omission",
+      "autofix_class": "gated_auto",
+      "suggested_fix": "Simplify: instead of two-step, just add `DELETE FROM favorite_tags WHERE favorite_id IN (SELECT id FROM favorites WHERE repo_id = $1 AND COALESCE(source, '') = COALESCE($2, ''))` before the existing DELETE FROM favorites. Or better, if foreign keys with CASCADE from U1 are used, no changes to removeFavorite are needed at all.",
+      "confidence": 75,
+      "evidence": [
+        "U9: '先 SELECT id FROM favorites WHERE repo_id = $1 AND source = $2'",
+        "Current removeFavorite: `await db.execute('DELETE FROM favorites WHERE repo_id = $1 AND source = $2', ...)` — no primary key lookup",
+        "favorites table definition — no UNIQUE(repo_id, source) constraint visible in plan"
+      ]
+    },
+    {
+      "title": "Missing migration rollback strategy",
+      "severity": "P2",
+      "section": "U1 (Line 107-109)",
+      "why_it_matters": "The plan only specifies `MigrationKind::Up`. If the v6 migration fails after creating the `tags` table but before creating `favorite_tags`, the database is left in an inconsistent state with no automated rollback path. Tauri's migration system runs migrations sequentially and does not provide Down migrations. A partial failure is unrecoverable without manual SQLite intervention. The plan should include either (a) wrapping the migration in a transaction so both tables are created atomically, or (b) using IF NOT EXISTS on both CREATE TABLE statements (already done) so re-running the migration is safe.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "Add an implementation note that the two CREATE TABLE statements should be executed in a single `db.execute()` call within a transaction (tauri-plugin-sql may or may not auto-transaction migrations — this should be confirmed). If they are separate db.execute calls, a failure between them leaves partial state. The `CREATE TABLE IF NOT EXISTS` clauses already provide idempotency for re-execution, which partially mitigates this, but the plan should explicitly call this out and ensure both tables are created atomically.",
+      "confidence": 50,
+      "evidence": [
+        "U1: '在 migrations vector 末尾追加 version 6' with kind: MigrationKind::Up",
+        "Only `kind: MigrationKind::Up` is used — no Down migration specified",
+        "Two CREATE TABLE statements in one migration — partial failure risk"
+      ]
+    },
+    {
+      "title": "Risks table has orphaned third column text",
+      "severity": "P3",
+      "section": "Risks & Dependencies (Line 455-458)",
+      "why_it_matters": "The first row of the risks table has a third column containing an orphaned sentence fragment: '在实际中如果 tauri-plugin-sql 连接默认开启了 foreign_keys 则使用 ON DELETE CASCADE 更简洁'. This appears to be a copy-paste artifact or formatting error from the table being wider than its markdown column definition permits. This lowers the quality of the plan document.",
+      "finding_type": "error",
+      "autofix_class": "safe_auto",
+      "suggested_fix": "Move the orphaned text into the Mitigation column content for the first row, or remove it if it duplicates the existing mitigation text. The existing Mitigation column already covers this: '使用应用层级联删除...或用 PRAGMA foreign_keys = ON'.",
+      "confidence": 100,
+      "evidence": [
+        "Risks table has three pipe-delimited columns: Risk | Mitigation | \"\" (undefined third column)",
+        "Orphaned text: '在实际中如果 tauri-plugin-sql 连接默认开启了 foreign_keys 则使用 ON DELETE CASCADE 更简洁'"
+      ]
+    },
+    {
+      "title": "No search/filter in TagManagerModal tag list",
+      "severity": "P3",
+      "section": "U4 (Line 241-246)",
+      "why_it_matters": "The TagManagerModal displays all tags sorted by count descending but provides no search or filter. As the number of tags grows (the plan itself identifies use cases up to 200 favorites, each with multiple tags), finding a specific tag to edit or delete becomes cumbersome. The TagSelector already includes search, so the pattern exists in the codebase.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "Add a search input at the top of the TagManagerModal tag list (reuse or share the search logic from TagSelector's search input). Filter tags client-side by name matching against the search text.",
+      "confidence": 50,
+      "evidence": [
+        "U4: '标签列表：从 getAllTags() 加载，按 count 倒序' — no search or filter mentioned",
+        "U5 TagSelector includes search: '顶部搜索框：输入文字过滤下方标签列表' — pattern exists"
+      ]
+    },
+    {
+      "title": "No consideration of optimistic UI for faster UX",
+      "severity": "P3",
+      "section": "U3 (Line 193), U4 (Line 247), U5 (Line 288)",
+      "why_it_matters": "Multiple places specify 're-fetch from DB after change', which means every tag CRUD operation triggers a full DB round trip before the UI updates. For SQLite, this is fast but still creates a perceivable flash as data disappears and reappears. The user will see the tag list empty, then re-rendered, on every operation.",
+      "finding_type": "omission",
+      "autofix_class": "manual",
+      "suggested_fix": "Consider optimistic UI: on create tag, immediately add the tag to the in-memory Map (without DB re-fetch); on delete, immediately remove it. Only re-fetch from DB on page mount or after bulk operations. This eliminates visual flashing and makes the UI feel instant.",
+      "confidence": 50,
+      "evidence": [
+        "U3: 'FavoritesPage 加载时（$effect）调用 getAllTags()'",
+        "U4: '每次 CRUD 操作后刷新标签列表' — full re-fetch",
+        "U4: '关闭弹窗时由 FavoritesPage 重新 getAllTags' — full re-fetch"
+      ]
+    }
+  ],
+  "residual_risks": [
+    "如果 tauri-plugin-sql 在迁移阶段未开启外键，U1 的 ON DELETE CASCADE 不会生效，数据完整性完全依赖 U9 的手动清理。如果 U9 实现中有 bug（如未正确传播 source 参数），孤立的 favorite_tags 记录可能残留。",
+    "getAllTags 使用 LEFT JOIN + COUNT + GROUP BY 但 favorite_tags 没有 tag_id 索引。对于 <1000 行性能可接受，但若未来其他功能大量写入 favorite_tags，此查询的 full table scan 会成为瓶颈。",
+    "标签筛选 SQL 使用 WHERE id IN (subquery) 进行 OR 过滤，但由于 favorites 表中没有 added_at + id 的复合索引，筛选时的 ORDER BY added_at DESC 可能触发文件排序。当前收藏量级下无影响，但若收藏数增长至数千级别可能退化。",
+    "removeFavorite 当前函数签名接受 repo_id 而 favorite_tags 表外键引用的是 favorites.id。这意味着删除时需要通过 repo_id 查出 id 再做级联，而不是直接使用 id 外键关系。如果 favorites 表出现同 repo_id 不同 source 的重复行，级联删除行为不确定。",
+    "该计划假设收藏数不超过 200 个项目。如果用户通过导入工具（Stars Inbox）一次性导入数千个项目，标签映射的内存 Map 和 SQL 查询性能假设均会失效。"
+  ],
+  "deferred_questions": [
+    "tauri-plugin-sql 的 db.execute() 是否自动将多条 SQL 语句包裹在事务中执行？如果 v6 迁移的 CREATE TABLE tags 和 CREATE TABLE favorite_tags 作为两条独立 execute 调用而非单条，部分失败风险是否存在？",
+    "tauri-plugin-sql 的 SQLite 连接是否默认开启了 PRAGMA foreign_keys = ON？该行为依赖于 tauri-plugin-sql 的实现版本，直接影响 ON DELETE CASCADE 是否生效。",
+    "tauri-plugin-sql 的 execute 是否支持参数扩展展开成 `IN ($1,$2,...)` 风格的多参数查询？UnsortedArrays 或 spread 风格是否支持？影响 multiple-tag-filter 和批量 batchSetTagsForFavorite 的实现方式。",
+    "现有的 Favorite 表是否有 UNIQUE(repo_id, source) 约束？如果没有（当前 schema 没显示），SELECT id FROM favorites WHERE repo_id = $1 AND source = $2 可能返回多行，需确认现有逻辑是否排除此可能性。",
+    "getAllTags 查询的结果返回 TagWithCount[]，其中 `count` 是 LEFT JOIN COUNT 的结果。但如果某标签被用于 0 个项目（刚创建），LEFT JOIN 也会确保它出现在结果中。U3 的测试场景 '标签没有任何项目时不显示在筛选行' 与此矛盾。需要明确：新创建的标签（count=0）是否显示在筛选行？如果是，那么筛选行应显示所有标签（含零计数），过滤零计数的逻辑应发生在 UI 层而非 SQL 层。"
+  ]
+}
